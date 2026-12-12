@@ -1,0 +1,23 @@
+# Maps every tool to a risk tier. What each tier requires is defined in
+# policy/gate.py (TIER_RULES), so editing this file cannot weaken a tier.
+#
+#   read        -> runs automatically
+#   reversible  -> user must confirm
+#   disruptive  -> user must confirm AND enter the PIN
+#
+# Every tool in brain/tools_schema.py must be listed here, and vice versa.
+# The gate refuses to start otherwise.
+version: 1
+
+tools:
+  recent_alerts: read
+  list_processes: read
+  check_hash: read
+  block_ip: reversible
+  quarantine_file: reversible
+  kill_process: disruptive
+
+# quarantine_file may only touch files inside these folders
+# (relative paths are resolved from the project root).
+quarantine_roots:
+  - data/watched
