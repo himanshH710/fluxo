@@ -1,9 +1,10 @@
-"""Fluxo endpoint agent: collect events, run detection rules, store alerts.
+"""Fluxo endpoint agent: collect events, run detection rules, enrich and store alerts.
 
 Run from the project root:  python -m agent.run
 """
 
 import argparse
+import os
 import socket
 import time
 from pathlib import Path
@@ -12,12 +13,14 @@ from agent.collectors.auth_logs import FailedLogonCollector
 from agent.collectors.network import ListenPortCollector
 from agent.collectors.processes import ProcessCollector
 from agent.fim import FileWatcher
+from brain.envfile import load_env, placeholder_keys
 from core.detection.engine import DetectionEngine, load_rules
+from core.enrich.service import enrich_targets, summarize
 from core.store.db import PROJECT_ROOT, add_alert, add_events, prune_events
 
 
-def run_cycle(collectors: list, engine: DetectionEngine) -> tuple[list, list]:
-    """Poll every collector once, store events, run rules, store alerts."""
+def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets) -> tuple[list, list]:
+    """Poll every collector once, store events, run rules, enrich and store alerts."""
     events = []
     for collector in collectors:
         try:
@@ -27,11 +30,23 @@ def run_cycle(collectors: list, engine: DetectionEngine) -> tuple[list, list]:
     add_events(events)
     alerts = engine.process(events)
     for a in alerts:
-        add_alert(a["severity"], a["rule"], a["host"], a["summary"], ts=a["ts"], mitre=a["mitre"])
+        a["enrichment"] = None
+        if a.get("enrich") and enricher is not None:
+            try:
+                a["enrichment"] = enricher(a["enrich"]) or None
+            except Exception as e:  # enrichment is a bonus; never lose the alert
+                print(f"[warn] enrichment failed: {type(e).__name__}")
+        add_alert(
+            a["severity"], a["rule"], a["host"], a["summary"],
+            ts=a["ts"], mitre=a["mitre"], enrichment=a["enrichment"],
+        )
     return events, alerts
 
 
 def main() -> int:
+    load_env()
+    for name in placeholder_keys():
+        print(f"[warn] {name} in .env still contains placeholder text. Replace it with your real key.")
     parser = argparse.ArgumentParser(description="Fluxo endpoint agent")
     parser.add_argument("--watch", default=str(PROJECT_ROOT / "data" / "watched"), help="folder to monitor")
     parser.add_argument("--interval", type=float, default=5.0, help="seconds between checks (minimum 1)")
@@ -45,20 +60,30 @@ def main() -> int:
     if args.auth_logs:
         collectors.append(FailedLogonCollector(host))
 
+    auto_enrich = os.getenv("ENRICH_AUTO", "1") != "0"
+    enricher = enrich_targets if auto_enrich else None
+
     prune_events()
     print(f"Fluxo agent on {host}")
     print(f"  rules loaded : {', '.join(r['id'] for r in engine.rules)}")
     print(f"  watching     : {Path(args.watch).resolve()}")
     print(f"  interval     : {interval:g}s")
-    run_cycle(collectors, engine)  # first cycle only records a baseline
+    if not auto_enrich:
+        print("  enrichment   : off (ENRICH_AUTO=0)")
+    else:
+        missing = [k for k in ("ABUSEIPDB_API_KEY", "VIRUSTOTAL_API_KEY") if not os.getenv(k)]
+        print("  enrichment   : on" + (f" (no key for: {', '.join(missing)})" if missing else ""))
+    run_cycle(collectors, engine, enricher)  # first cycle only records a baseline
     print("Baseline recorded. Watching... (Ctrl+C to stop)")
 
     try:
         while True:
             time.sleep(interval)
-            _events, alerts = run_cycle(collectors, engine)
+            _events, alerts = run_cycle(collectors, engine, enricher)
             for a in alerts:
                 print(f"[ALERT {a['severity'].upper()}] {a['rule']}: {a['summary']}")
+                for result in a.get("enrichment") or []:
+                    print(f"   -> {summarize(result)}")
     except KeyboardInterrupt:
         print("\nAgent stopped.")
     return 0

@@ -37,6 +37,9 @@ TIER_RULES = {
     "disruptive": {"confirm": True, "pin": True},
 }
 
+# Public resolvers: blocking one by mistake would break internet access.
+DEFAULT_PROTECTED_IPS = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"}
+
 MAX_PIN_FAILURES = 3
 LOCKOUT_SECONDS = 60
 
@@ -87,6 +90,12 @@ def _load_policy() -> dict:
     return raw
 
 
+def load_quarantine_roots(policy: dict | None = None) -> list[Path]:
+    """Folders quarantine_file / restore_file may touch (from allowlist.yaml)."""
+    raw = policy if policy is not None else yaml.safe_load(POLICY_FILE.read_text(encoding="utf-8"))
+    return [(PROJECT_ROOT / p).resolve() for p in raw.get("quarantine_roots", [])]
+
+
 def _describe(tool: str, args: dict) -> str:
     """Confirmation text built from validated args, never from LLM prose."""
     shown = ", ".join(f"{k}={str(v)[:80]!r}" for k, v in args.items())
@@ -94,13 +103,12 @@ def _describe(tool: str, args: dict) -> str:
 
 
 class PolicyGate:
-    def __init__(self, audit: AuditLog | None = None):
+    def __init__(self, audit: AuditLog | None = None, describers: dict | None = None):
         self.policy = _load_policy()
         self.tiers: dict[str, str] = self.policy["tools"]
-        self.quarantine_roots = [
-            (PROJECT_ROOT / p).resolve() for p in self.policy.get("quarantine_roots", [])
-        ]
+        self.quarantine_roots = load_quarantine_roots(self.policy)
         self.audit = audit or AuditLog()
+        self.describers = describers or {}  # tool -> function(**args) -> extra text for the confirm prompt
         self._pin_failures = 0
         self._locked_until = 0.0
 
@@ -134,22 +142,21 @@ class PolicyGate:
                 ip = ipaddress.ip_address(args["ip"])
             except ValueError:
                 return "not a valid IP address"
-            if (
-                ip.is_private
-                or ip.is_loopback
-                or ip.is_link_local
-                or ip.is_multicast
-                or ip.is_unspecified
-                or ip.is_reserved
-            ):
+            if not ip.is_global:
                 return "refusing to block a private, loopback or reserved address"
-            protected = {
+            protected = DEFAULT_PROTECTED_IPS | {
                 x.strip()
                 for x in os.getenv("FLUXO_PROTECTED_IPS", "").split(",")
                 if x.strip()
             }
             if str(ip) in protected:
                 return "that IP is on the protected list"
+
+        elif tool == "unblock_ip":
+            try:
+                ipaddress.ip_address(args["ip"])
+            except ValueError:
+                return "not a valid IP address"
 
         elif tool == "quarantine_file":
             target = (PROJECT_ROOT / args["path"]).resolve()
@@ -187,7 +194,7 @@ class PolicyGate:
         if not decision.allowed:
             return {"status": "denied", "reason": decision.reason}
 
-        if decision.needs_confirm and not confirm(_describe(tool, args)):
+        if decision.needs_confirm and not confirm(self._confirmation_text(tool, args)):
             self.audit.log("declined", tool=tool, args=args)
             return {"status": "declined", "reason": "user declined"}
 
@@ -210,6 +217,17 @@ class PolicyGate:
 
         self.audit.log("executed", tool=tool, args=args)
         return {"status": "ok", "result": result}
+
+    def _confirmation_text(self, tool: str, args: dict) -> str:
+        text = _describe(tool, args)
+        extra = self.describers.get(tool)
+        if extra:
+            try:
+                note = "".join(c if c.isprintable() else "?" for c in str(extra(**args)))[:300]
+                text += f"\n          {note}"
+            except Exception:  # noqa: BLE001 - a describer must never block the prompt
+                pass
+        return text
 
     def _pin_step(self, ask_pin: Callable[[], str]) -> str | None:
         if not os.getenv("FLUXO_PIN_HASH"):

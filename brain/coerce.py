@@ -10,6 +10,7 @@ import re
 from brain.tools_schema import TOOLS
 
 _INT_TEXT = re.compile(r"\s*-?\d+\s*")
+_MEANS_NO_FILTER = {"all", "any", "none", "null", "default", "*"}
 
 
 def coerce_args(tool: str, args: dict) -> dict:
@@ -30,5 +31,13 @@ def coerce_args(tool: str, args: dict) -> dict:
                 value = int(value)
         if key not in required and (value is None or value == ""):
             continue
+        if (
+            key not in required
+            and "enum" in prop
+            and isinstance(value, str)
+            and value.strip().lower() in _MEANS_NO_FILTER
+            and value not in prop["enum"]
+        ):
+            continue  # "all" means "no filter": same as leaving the optional argument out
         fixed[key] = value
     return fixed

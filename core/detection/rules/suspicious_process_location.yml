@@ -14,3 +14,6 @@ where:
 group_by: exe
 cooldown_seconds: 600
 summary: "Process {name} (pid {pid}) started from {exe}"
+enrich:
+  - kind: file_hash
+    field: exe

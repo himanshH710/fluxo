@@ -43,7 +43,7 @@ TOOLS = {
         },
     },
     "check_hash": {
-        "description": "Look up reputation for a SHA-256 file hash.",
+        "description": "Look up a SHA-256 file hash on VirusTotal (how many antivirus engines flag it).",
         "parameters": {
             "type": "object",
             "properties": {
@@ -53,9 +53,24 @@ TOOLS = {
             "additionalProperties": False,
         },
     },
+    "check_ip": {
+        "description": "Look up the abuse reputation of a PUBLIC IP address (AbuseIPDB). Private and local addresses are never checked.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "ip": {
+                    "type": "string",
+                    "maxLength": 45,
+                    "description": "A public IPv4 or IPv6 address.",
+                },
+            },
+            "required": ["ip"],
+            "additionalProperties": False,
+        },
+    },
     # ---------- reversible (needs confirmation) ----------
     "block_ip": {
-        "description": "Block a public IP address at the host firewall.",
+        "description": "Block a public IP address in the Windows Firewall (both directions). The user must confirm. Undo with unblock_ip.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -67,7 +82,7 @@ TOOLS = {
         },
     },
     "quarantine_file": {
-        "description": "Move a file into the quarantine folder.",
+        "description": "Move a file from the watched folder into quarantine, renamed so it cannot run. The user must confirm. Undo with restore_file.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -77,9 +92,41 @@ TOOLS = {
             "additionalProperties": False,
         },
     },
+    "unblock_ip": {
+        "description": "Remove the firewall block that Fluxo created for an IP address.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "ip": {"type": "string", "maxLength": 45, "description": "The blocked IP address."},
+            },
+            "required": ["ip"],
+            "additionalProperties": False,
+        },
+    },
+    "restore_file": {
+        "description": "Restore a quarantined file to where it came from, using the action id from recent_actions.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action_id": {"type": "integer", "minimum": 1, "description": "Journal id of the quarantine action."},
+            },
+            "required": ["action_id"],
+            "additionalProperties": False,
+        },
+    },
+    "recent_actions": {
+        "description": "List response actions Fluxo has taken (blocks, quarantines, stopped processes) with their ids and status.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many to return, such as 10."},
+            },
+            "additionalProperties": False,
+        },
+    },
     # ---------- disruptive (needs confirmation + PIN) ----------
     "kill_process": {
-        "description": "Terminate a process by PID.",
+        "description": "Stop a running process by PID. Needs the user to confirm and enter a PIN. Cannot be undone.",
         "parameters": {
             "type": "object",
             "properties": {

@@ -4,6 +4,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
 
+class ProviderUnavailable(RuntimeError):
+    """Raised when a backend is temporarily unusable (quota, rate limit, outage)."""
+
+
 @dataclass
 class ToolCall:
     name: str
@@ -15,6 +19,7 @@ class LLMReply:
     text: str
     tool_calls: list[ToolCall] = field(default_factory=list)
     raw_message: dict = field(default_factory=dict)
+    backend: str = ""
 
     def as_message(self) -> dict:
         """The assistant message to append to the conversation history."""

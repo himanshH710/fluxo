@@ -32,7 +32,9 @@ class OllamaProvider(LLMProvider):
         return True, "ok"
 
     def chat(self, messages: list[dict], tools: list[dict]) -> LLMReply:
-        payload = {"model": self.model, "messages": messages, "stream": False}
+        # Keys starting with "_" are private bookkeeping (e.g. Gemini parts); never send them.
+        clean = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
+        payload = {"model": self.model, "messages": clean, "stream": False}
         if tools:
             payload["tools"] = tools
         try:

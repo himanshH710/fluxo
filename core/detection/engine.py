@@ -13,6 +13,7 @@ import yaml
 RULES_DIR = Path(__file__).with_name("rules")
 SEVERITIES = {"low", "medium", "high", "critical"}
 OPS = {"equals", "contains_any", "in"}
+ENRICH_KINDS = {"ip", "file_hash"}
 
 
 class RuleError(ValueError):
@@ -55,8 +56,12 @@ def _validate(raw: dict, filename: str) -> dict:
         "group_by": "host",
         "cooldown_seconds": 300,
         "where": [],
+        "enrich": [],
         **raw,
     }
+    for spec in rule["enrich"]:
+        if not isinstance(spec, dict) or spec.get("kind") not in ENRICH_KINDS or "field" not in spec:
+            fail(f"bad enrich entry {spec!r}; each needs kind ({sorted(ENRICH_KINDS)}) and field")
     for cond in rule["where"]:
         if not {"field", "op", "value"} <= set(cond) or cond["op"] not in OPS:
             fail(f"bad condition {cond!r}; each needs field, op ({sorted(OPS)}), value")
@@ -135,6 +140,11 @@ class DetectionEngine:
             key=key,
             window_seconds=rule.get("window_seconds", "?"),
         )
+        targets = []
+        for spec in rule["enrich"]:
+            value = event["data"].get(spec["field"])
+            if value:
+                targets.append({"kind": spec["kind"], "value": str(value)})
         return {
             "ts": event["ts"],
             "severity": rule["severity"],
@@ -142,4 +152,5 @@ class DetectionEngine:
             "mitre": rule["mitre"],
             "host": event["host"],
             "summary": rule["summary"].format_map(context)[:300],
+            "enrich": targets,
         }

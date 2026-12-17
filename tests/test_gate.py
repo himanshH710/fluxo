@@ -65,11 +65,11 @@ def test_private_ip_never_blocked(gate, registry):
 
 
 def test_reversible_needs_confirmation(gate, registry):
-    r = run(gate, registry, "block_ip", {"ip": "8.8.4.4"}, confirm=False)
+    r = run(gate, registry, "block_ip", {"ip": "93.184.216.34"}, confirm=False)
     assert r["status"] == "declined"
     assert registry["_calls"] == []
 
-    r = run(gate, registry, "block_ip", {"ip": "8.8.4.4"}, confirm=True)
+    r = run(gate, registry, "block_ip", {"ip": "93.184.216.34"}, confirm=True)
     assert r["status"] == "ok"
 
 

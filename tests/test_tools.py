@@ -121,7 +121,7 @@ def test_unexposed_tool_is_blocked_without_prompting_user(gate, monkeypatch):
     monkeypatch.setattr(cli, "cli_confirm", must_not_prompt)
     provider = FakeProvider(
         [
-            LLMReply("", [ToolCall("kill_process", {"pid": 4242})], {"role": "assistant", "content": ""}),
+            LLMReply("", [ToolCall("format_disk", {})], {"role": "assistant", "content": ""}),
             LLMReply("Could not do that.", [], {"role": "assistant", "content": "Could not do that."}),
         ]
     )
@@ -153,7 +153,7 @@ def test_coerce_turns_numeric_text_into_numbers_and_drops_empties():
 
 def test_invalid_arguments_return_schema_hint_and_model_can_retry(gate):
     add_alert("high", "SSH_BRUTE_FORCE", "pc", "many failures", ts=1000)
-    bad = LLMReply("", [ToolCall("recent_alerts", {"limit": "50", "min_severity": "all"})], {"role": "assistant", "content": ""})
+    bad = LLMReply("", [ToolCall("recent_alerts", {"limit": "50", "min_severity": "urgent"})], {"role": "assistant", "content": ""})
     good = LLMReply("", [ToolCall("recent_alerts", {"limit": 5})], {"role": "assistant", "content": ""})
     done = LLMReply("One high alert found.", [], {"role": "assistant", "content": "One high alert found."})
     messages = [{"role": "user", "content": "alerts?"}]

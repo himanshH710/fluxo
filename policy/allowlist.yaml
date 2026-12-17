@@ -13,8 +13,12 @@ tools:
   recent_alerts: read
   list_processes: read
   check_hash: read
+  check_ip: read
   block_ip: reversible
   quarantine_file: reversible
+  unblock_ip: reversible
+  restore_file: reversible
+  recent_actions: read
   kill_process: disruptive
 
 # quarantine_file may only touch files inside these folders
