@@ -1,0 +1,13 @@
+id: NEW_LISTENING_PORT
+title: A program started listening on a network port reachable from other machines
+severity: medium
+mitre: T1571
+type: match
+event_types: [listen_port_new]
+where:
+  - field: exposed
+    op: equals
+    value: true
+group_by: port
+cooldown_seconds: 600
+summary: "{process} is now listening on {address}:{port}"

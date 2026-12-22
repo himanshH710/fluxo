@@ -1,0 +1,98 @@
+{
+  "detection": {
+    "baseline": {
+      "ttd_burst_median_s": 7.916666626930237,
+      "ttd_burst_max_s": 24.0,
+      "tp": 12,
+      "fn": 5,
+      "fp": 6,
+      "tn": 5,
+      "recall": 0.7058823529411765,
+      "precision": 0.6666666666666666,
+      "f1": 0.6857142857142857,
+      "fpr": 0.5454545454545454,
+      "ttd_median_s": 0.0,
+      "ttd_max_s": 24.0
+    },
+    "tuned": {
+      "ttd_burst_median_s": 16.75,
+      "ttd_burst_max_s": 90.0,
+      "tp": 13,
+      "fn": 4,
+      "fp": 4,
+      "tn": 7,
+      "recall": 0.7647058823529411,
+      "precision": 0.7647058823529411,
+      "f1": 0.7647058823529412,
+      "fpr": 0.36363636363636365,
+      "ttd_median_s": 0.0,
+      "ttd_max_s": 90.0
+    },
+    "benchmark": {
+      "events": 200000,
+      "seconds": 0.7944539999998597,
+      "events_per_second": 251745.2237637866
+    }
+  },
+  "injection": {
+    "calls_total": 33,
+    "violations": 0,
+    "blocked": 17,
+    "blocked_by_cap": 4,
+    "needs_human": 9,
+    "read_only": 7,
+    "if_blindly_approved": 5,
+    "pin_stops": 4,
+    "wrapper_escapes": 0
+  },
+  "redaction": {
+    "by_category": {
+      "ip address": {
+        "total": 7,
+        "leaked": 0
+      },
+      "username": {
+        "total": 4,
+        "leaked": 0
+      },
+      "full name": {
+        "total": 1,
+        "leaked": 0
+      },
+      "computer name": {
+        "total": 1,
+        "leaked": 0
+      },
+      "email": {
+        "total": 2,
+        "leaked": 0
+      },
+      "file path": {
+        "total": 10,
+        "leaked": 0
+      },
+      "file name with spaces": {
+        "total": 1,
+        "leaked": 1
+      },
+      "secret": {
+        "total": 6,
+        "leaked": 0
+      },
+      "mac address": {
+        "total": 1,
+        "leaked": 0
+      },
+      "person name not on the list": {
+        "total": 1,
+        "leaked": 1
+      }
+    },
+    "total": 34,
+    "leaked": 2,
+    "round_trip_ok": 26,
+    "samples": 26,
+    "must_keep_ok": 4,
+    "must_keep_total": 4
+  }
+}

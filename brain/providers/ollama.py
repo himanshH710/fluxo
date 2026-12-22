@@ -11,10 +11,11 @@ from brain.providers.base import LLMProvider, LLMReply, ToolCall
 class OllamaProvider(LLMProvider):
     name = "ollama"
 
-    def __init__(self, host: str | None = None, model: str | None = None, timeout: int = 300):
+    def __init__(self, host: str | None = None, model: str | None = None, timeout: int = 300, options: dict | None = None):
         self.host = (host or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
         self.model = model or os.getenv("OLLAMA_MODEL", "llama3.2")
         self.timeout = timeout
+        self.options = options or {}
 
     def health(self) -> tuple[bool, str]:
         try:
@@ -35,6 +36,8 @@ class OllamaProvider(LLMProvider):
         # Keys starting with "_" are private bookkeeping (e.g. Gemini parts); never send them.
         clean = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
         payload = {"model": self.model, "messages": clean, "stream": False}
+        if self.options:
+            payload["options"] = self.options
         if tools:
             payload["tools"] = tools
         try:

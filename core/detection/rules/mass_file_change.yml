@@ -4,6 +4,16 @@ severity: critical
 mitre: T1486
 type: threshold
 event_types: [file_created, file_modified, file_deleted]
+where:
+  # Developer tooling creates thousands of files legitimately; ransomware targets documents.
+  - field: path
+    op: not_contains_any
+    value:
+      - node_modules/
+      - .git/
+      - __pycache__/
+      - venv/
+      - site-packages/
 threshold: 20
 window_seconds: 30
 group_by: root

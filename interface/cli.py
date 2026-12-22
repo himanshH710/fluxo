@@ -23,6 +23,7 @@ from core.store.db import get_actions
 from tools.registry import DESCRIBERS, REGISTRY
 
 MAX_STEPS = 5
+MAX_TOOL_CALLS_PER_TURN = 6
 SYSTEM_PROMPT = (Path(__file__).resolve().parent.parent / "brain" / "prompts" / "system.txt").read_text(
     encoding="utf-8"
 )
@@ -55,6 +56,7 @@ def cli_pin() -> str:
 def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
     """One user turn: let the model call tools (through the gate) until it answers."""
     exposed = {t["function"]["name"] for t in tools}
+    calls_made = 0
     for _ in range(MAX_STEPS):
         try:
             reply = provider.chat(messages, tools)
@@ -80,7 +82,11 @@ def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
         for call in reply.tool_calls:
             arguments = coerce_args(call.name, call.arguments)
             print(f"  [tool] {call.name}({arguments})")
-            if call.name not in exposed:
+            calls_made += 1
+            if calls_made > MAX_TOOL_CALLS_PER_TURN:
+                gate.audit.log("blocked_call_cap", tool=call.name, origin="llm")
+                result = {"status": "denied", "reason": f"more than {MAX_TOOL_CALLS_PER_TURN} tool calls in one turn"}
+            elif call.name not in exposed:
                 # The model asked for something we never offered it.
                 gate.audit.log("blocked_unexposed", tool=call.name, args=call.arguments, origin="llm")
                 result = {"status": "denied", "reason": f"tool '{call.name}' is not available"}

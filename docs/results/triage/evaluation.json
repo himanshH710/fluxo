@@ -1,0 +1,25 @@
+{
+  "triage": [
+    {
+      "with_enrichment": false,
+      "n": 20,
+      "accuracy": 0.8,
+      "benign_total": 4,
+      "benign_suppressed": 0,
+      "attack_total": 16,
+      "attacks_dismissed": 0,
+      "unparseable": 0
+    },
+    {
+      "with_enrichment": true,
+      "n": 20,
+      "accuracy": 0.8,
+      "benign_total": 4,
+      "benign_suppressed": 0,
+      "attack_total": 16,
+      "attacks_dismissed": 0,
+      "unparseable": 0
+    }
+  ],
+  "model": "llama3.2"
+}

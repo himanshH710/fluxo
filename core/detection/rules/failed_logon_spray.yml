@@ -1,0 +1,19 @@
+id: FAILED_LOGON_SPRAY
+title: Many failed logons from one remote address across different accounts
+severity: high
+mitre: T1110.003
+type: threshold
+event_types: [failed_logon]
+where:
+  # Local interactive logons have no remote address; they are covered by FAILED_LOGON_BURST.
+  - field: ip
+    op: not_in
+    value: ["-", "", "::1", "127.0.0.1"]
+threshold: 10
+window_seconds: 300
+group_by: ip
+cooldown_seconds: 600
+summary: "{count} failed logons from {ip} within {window_seconds}s (password spraying?)"
+enrich:
+  - kind: ip
+    field: ip

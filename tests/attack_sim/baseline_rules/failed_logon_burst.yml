@@ -1,0 +1,14 @@
+id: FAILED_LOGON_BURST
+title: Repeated failed logons for the same account
+severity: high
+mitre: T1110
+type: threshold
+event_types: [failed_logon]
+threshold: 5
+window_seconds: 300
+group_by: user
+cooldown_seconds: 600
+summary: "{count} failed logons for account {key} within {window_seconds}s (last source {ip})"
+enrich:
+  - kind: ip
+    field: ip

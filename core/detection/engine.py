@@ -12,7 +12,7 @@ import yaml
 
 RULES_DIR = Path(__file__).with_name("rules")
 SEVERITIES = {"low", "medium", "high", "critical"}
-OPS = {"equals", "contains_any", "in"}
+OPS = {"equals", "contains_any", "in", "not_in", "not_contains_any"}
 ENRICH_KINDS = {"ip", "file_hash"}
 
 
@@ -90,7 +90,10 @@ def _matches(cond: dict, data: dict) -> bool:
     values = [_norm(v) for v in wanted]
     if cond["op"] == "in":
         return actual in values
-    return isinstance(actual, str) and any(v in actual for v in values)  # contains_any
+    if cond["op"] == "not_in":
+        return actual not in values
+    found = isinstance(actual, str) and any(v in actual for v in values)
+    return found if cond["op"] == "contains_any" else not found  # contains_any / not_contains_any
 
 
 class DetectionEngine:

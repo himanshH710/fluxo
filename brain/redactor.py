@@ -29,7 +29,10 @@ _SECRETS = [
     )
 ]
 _KEYVAL = re.compile(r"(?i)\b(password|passwd|pwd|token|secret|api[_-]?key)(\s*[:=]\s*)([^\s,;\"'}]+)")
-_PATH = re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|*?,{}\[\]]*")
+_SEP = r"(?:\\{1,2}|/)"
+_SEG = r"[^\\/\s\"'<>|*?,{}\[\]]+"
+# Folder names may contain single spaces (they end at a separator); the final name may not.
+_PATH = re.compile(r"[A-Za-z]:" + _SEP + r"(?:" + _SEG + r"(?: " + _SEG + r")*" + _SEP + r")*(?:" + _SEG + r")?")
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
 _IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 _IPV6 = re.compile(r"(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Za-z:])")
@@ -88,7 +91,7 @@ class Redactor:
             return text
         for pattern in _SECRETS:
             text = pattern.sub(lambda m: self._token("SECRET", m.group(0)), text)
-        text = _KEYVAL.sub(lambda m: m.group(1) + m.group(2) + self._token("SECRET", m.group(3)), text)
+        text = _KEYVAL.sub(self._keyval, text)
         text = _EMAIL.sub(lambda m: self._token("EMAIL", m.group(0), ci=True), text)
         if self.path_mode == "full":
             text = _PATH.sub(self._path, text)
@@ -99,6 +102,12 @@ class Redactor:
             pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", re.IGNORECASE)
             text = pattern.sub(lambda m, k=kind: self._token(k, m.group(0), ci=True), text)
         return text
+
+    def _keyval(self, m: re.Match) -> str:
+        value = m.group(3)
+        if TOKEN_RE.fullmatch(value):  # already hidden by an earlier pattern
+            return m.group(0)
+        return m.group(1) + m.group(2) + self._token("SECRET", value)
 
     def _path(self, m: re.Match) -> str:
         raw = m.group(0)

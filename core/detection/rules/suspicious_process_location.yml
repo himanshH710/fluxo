@@ -11,6 +11,8 @@ where:
       - /appdata/local/temp/
       - /downloads/
       - /users/public/
+      - /windows/temp/
+      - /windows/tasks/
 group_by: exe
 cooldown_seconds: 600
 summary: "Process {name} (pid {pid}) started from {exe}"

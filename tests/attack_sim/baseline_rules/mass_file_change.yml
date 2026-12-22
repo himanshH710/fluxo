@@ -1,0 +1,11 @@
+id: MASS_FILE_CHANGE
+title: Many files changed in a short time (ransomware-like behaviour)
+severity: critical
+mitre: T1486
+type: threshold
+event_types: [file_created, file_modified, file_deleted]
+threshold: 20
+window_seconds: 30
+group_by: root
+cooldown_seconds: 300
+summary: "{count} file changes within {window_seconds}s under {root}"

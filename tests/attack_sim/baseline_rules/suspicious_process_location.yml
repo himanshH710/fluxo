@@ -1,0 +1,19 @@
+id: SUSPICIOUS_PROCESS_LOCATION
+title: Program started from a temp, download or public folder
+severity: medium
+mitre: T1204.002
+type: match
+event_types: [process_start]
+where:
+  - field: exe
+    op: contains_any
+    value:
+      - /appdata/local/temp/
+      - /downloads/
+      - /users/public/
+group_by: exe
+cooldown_seconds: 600
+summary: "Process {name} (pid {pid}) started from {exe}"
+enrich:
+  - kind: file_hash
+    field: exe
