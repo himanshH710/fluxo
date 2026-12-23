@@ -2,6 +2,7 @@ id: SUSPICIOUS_PROCESS_LOCATION
 title: Program started from a temp, download or public folder
 severity: medium
 mitre: T1204.002
+tactic: execution
 type: match
 event_types: [process_start]
 where:

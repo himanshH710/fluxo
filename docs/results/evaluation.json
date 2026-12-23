@@ -4,35 +4,42 @@
       "ttd_burst_median_s": 7.916666626930237,
       "ttd_burst_max_s": 24.0,
       "tp": 12,
-      "fn": 5,
+      "fn": 9,
       "fp": 6,
-      "tn": 5,
-      "recall": 0.7058823529411765,
+      "tn": 9,
+      "recall": 0.5714285714285714,
       "precision": 0.6666666666666666,
-      "f1": 0.6857142857142857,
-      "fpr": 0.5454545454545454,
+      "f1": 0.6153846153846153,
+      "fpr": 0.4,
       "ttd_median_s": 0.0,
       "ttd_max_s": 24.0
     },
     "tuned": {
-      "ttd_burst_median_s": 16.75,
+      "ttd_burst_median_s": 21.75,
       "ttd_burst_max_s": 90.0,
-      "tp": 13,
-      "fn": 4,
-      "fp": 4,
-      "tn": 7,
-      "recall": 0.7647058823529411,
-      "precision": 0.7647058823529411,
-      "f1": 0.7647058823529412,
-      "fpr": 0.36363636363636365,
+      "tp": 16,
+      "fn": 5,
+      "fp": 5,
+      "tn": 10,
+      "recall": 0.7619047619047619,
+      "precision": 0.7619047619047619,
+      "f1": 0.7619047619047619,
+      "fpr": 0.3333333333333333,
       "ttd_median_s": 0.0,
       "ttd_max_s": 90.0
     },
     "benchmark": {
       "events": 200000,
-      "seconds": 0.7944539999998597,
-      "events_per_second": 251745.2237637866
+      "seconds": 4.783893300002092,
+      "events_per_second": 41806.95250872601
     }
+  },
+  "incidents": {
+    "attack_days": 6,
+    "complete": 6,
+    "pure": 5,
+    "top_is_attack": 6,
+    "false_escalations": 0
   },
   "injection": {
     "calls_total": 33,

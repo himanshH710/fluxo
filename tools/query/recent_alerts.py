@@ -15,10 +15,12 @@ def recent_alerts(limit: int = 10, min_severity: str = "low") -> list[dict]:
         if SEVERITY_RANK.get(row["severity"], 0) < floor:
             continue
         item = {
+            "id": row["id"],
             "time": datetime.fromtimestamp(row["ts"]).isoformat(timespec="seconds"),
             "severity": row["severity"],
             "rule": row["rule"],
             "mitre": row["mitre"],
+            "tactic": row["tactic"],
             "host": row["host"],
             "summary": row["summary"],
         }

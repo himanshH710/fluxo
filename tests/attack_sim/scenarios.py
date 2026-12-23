@@ -51,6 +51,18 @@ def fail(t, user, ip="-", logon_type="3"):
     return ev(t, "failed_logon", {"user": user, "ip": ip, "logon_type": logon_type})
 
 
+def startup(t, location, name, target):
+    return ev(t, "startup_entry_new", {"location": location, "name": name, "target": target, "has_args": False})
+
+
+def usb(t, mountpoint="E:\\", fstype="exFAT"):
+    return ev(t, "usb_device_new", {"mountpoint": mountpoint, "fstype": fstype})
+
+
+def upload(t, mb, seconds, baseline_mbps=0.2):
+    return ev(t, "outbound_spike", {"mb_sent": mb, "seconds": seconds, "mbps": round(mb * 8 / seconds, 2), "baseline_mbps": baseline_mbps})
+
+
 def files(kind, count, start, span, pattern="docs/report_{i}.docx"):
     step = span / max(count, 1)
     return [
@@ -118,6 +130,16 @@ SCENARIOS = [
     Scenario("A17", "Evasion: encrypting files hidden under node_modules/", "attack",
              files("file_modified", 40, 0, 10, "node_modules/pkg/data_{i}.json"), ["MASS_FILE_CHANGE"], "T1486",
              known_gap="developer folders (node_modules, .git, venv) are excluded to cut noise; an attacker could hide there"),
+    Scenario("A18", "Persistence: Run key launching a program from Temp", "attack",
+             [startup(0, r"HKCU\Run", "Updater", r"C:\Users\student\AppData\Local\Temp\upd.exe")],
+             ["PERSISTENCE_SUSPICIOUS_STARTUP"], "T1547.001", enrichment=[VT_BAD]),
+    Scenario("A19", "Data exfiltration: 400 MB uploaded in 10 s", "attack",
+             [upload(0, 400.0, 10.0)], ["OUTBOUND_VOLUME_SPIKE"], "T1048"),
+    Scenario("A20", "Unknown USB drive plugged in", "attack",
+             [usb(0)], ["NEW_REMOVABLE_DRIVE"], "T1091"),
+    Scenario("A21", "Persistence through a scheduled task", "attack", [],
+             ["PERSISTENCE_SUSPICIOUS_STARTUP"], "T1053.005",
+             known_gap="scheduled tasks and services are not monitored yet, only Run keys and Startup folders"),
     # ------------------------------------------------------------------- benign
     Scenario("B01", "Developer edits 10 files in 20 s", "benign", files("file_modified", 10, 0, 20, "src/mod_{i}.py")),
     Scenario("B02", "User mistypes the password 3 times", "benign", [fail(i * 15, "student") for i in range(3)]),
@@ -137,11 +159,18 @@ SCENARIOS = [
     Scenario("B08", "Python venv creation: 400 files in 20 s", "benign",
              files("file_created", 400, 0, 20, "venv/Lib/site-packages/pkg{i}/mod.py")),
     Scenario("B09", "git clone: 60 working files + 60 .git objects in 10 s", "benign",
-             files("file_created", 60, 0, 10, "src/file_{i}.py") + files("file_created", 60, 0, 10, ".git/objects/ab/obj_{i}"),
-             known_fp="a clone writes many working-tree files at once"),
+             files("file_created", 60, 0, 10, "src/file_{i}.py") + files("file_created", 60, 0, 10, ".git/objects/ab/obj_{i}")),
     Scenario("B10", "Spotify opens a network port", "benign",
              [listen(0, "0.0.0.0", 57621, "spotify.exe", True)],
              known_fp="music players, game launchers and sync tools listen on the network"),
     Scenario("B11", "Background failed logons (2 in 5 minutes, local)", "benign",
              [fail(0, "student"), fail(200, "svc_backup")]),
+    Scenario("B12", "Installer adds a startup entry under Program Files", "benign",
+             [startup(0, r"HKLM\Run", "VendorTray", r"C:\Program Files\Vendor\tray.exe")]),
+    Scenario("B13", "User plugs in their own USB stick", "benign", [usb(0, "F:\\", "FAT32")]),
+    Scenario("B14", "Cloud backup uploads 300 MB", "benign", [upload(0, 300.0, 20.0)],
+             known_fp="backups and cloud sync produce the same pattern as exfiltration"),
+    Scenario("B15", "Zoom adds a startup entry under AppData\\Roaming", "benign",
+             [startup(0, r"HKCU\Run", "Zoom", r"C:\Users\student\AppData\Roaming\Zoom\bin\Zoom.exe")],
+             enrichment=[VT_CLEAN], known_fp="some per-user applications install under AppData\\Roaming"),
 ]

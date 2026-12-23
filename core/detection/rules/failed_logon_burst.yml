@@ -2,6 +2,7 @@ id: FAILED_LOGON_BURST
 title: Repeated failed logons for the same account
 severity: high
 mitre: T1110
+tactic: credential-access
 type: threshold
 event_types: [failed_logon]
 threshold: 5

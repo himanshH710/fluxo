@@ -2,8 +2,11 @@ id: MASS_FILE_CHANGE
 title: Many files changed in a short time (ransomware-like behaviour)
 severity: critical
 mitre: T1486
+tactic: impact
 type: threshold
-event_types: [file_created, file_modified, file_deleted]
+# Ransomware changes or deletes existing files; bulk creation alone is the normal pattern of
+# cloning, extracting and installing (see MASS_FILE_CREATE).
+event_types: [file_modified, file_deleted]
 where:
   # Developer tooling creates thousands of files legitimately; ransomware targets documents.
   - field: path

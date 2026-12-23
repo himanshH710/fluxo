@@ -2,6 +2,7 @@ id: FAILED_LOGON_SPRAY
 title: Many failed logons from one remote address across different accounts
 severity: high
 mitre: T1110.003
+tactic: credential-access
 type: threshold
 event_types: [failed_logon]
 where:

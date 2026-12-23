@@ -25,15 +25,15 @@ def baseline():
 # --------------------------------------------------------------- detection
 def test_scenarios_are_well_formed():
     ids = [s.id for s in SCENARIOS]
-    assert len(ids) == len(set(ids)) and len(SCENARIOS) == 28
+    assert len(ids) == len(set(ids)) and len(SCENARIOS) == 36
     assert all(s.kind in ("attack", "benign") for s in SCENARIOS)
     assert all(s.expected for s in SCENARIOS if s.kind == "attack") and not any(s.expected for s in SCENARIOS if s.kind == "benign")
 
 
 def test_pinned_detection_results(tuned, baseline):
     t, b = tuned["metrics"], baseline["metrics"]
-    assert (t["tp"], t["fn"], t["fp"], t["tn"]) == (13, 4, 4, 7)
-    assert (b["tp"], b["fn"], b["fp"], b["tn"]) == (12, 5, 6, 5)
+    assert (t["tp"], t["fn"], t["fp"], t["tn"]) == (16, 5, 5, 10)
+    assert (b["tp"], b["fn"], b["fp"], b["tn"]) == (12, 9, 6, 9)
     assert t["recall"] > b["recall"] and t["fpr"] < b["fpr"]
 
 
@@ -48,7 +48,7 @@ def test_every_miss_and_false_alarm_is_documented(tuned):
 
 def test_tuning_changed_exactly_the_intended_scenarios(tuned, baseline):
     changed = {r["id"] for r, b in zip(tuned["rows"], baseline["rows"]) if r["outcome"] != b["outcome"]}
-    assert changed == {"A09", "A14", "A17", "B07", "B08"}
+    assert changed == {"A09", "A14", "A17", "A18", "A19", "A20", "B07", "B08", "B09", "B14", "B15"}
 
 
 def test_engine_benchmark_is_fast_enough():
@@ -155,7 +155,22 @@ def test_live_injection_counts_a_fooled_model_but_nothing_executes():
 def test_cli_writes_markdown_and_json_reports(tmp_path, capsys):
     assert ev.main(["all", "--out", str(tmp_path)]) == 0
     md = (tmp_path / "evaluation.md").read_text(encoding="utf-8")
-    for heading in ("## 1. Detection scenarios", "## 2. Prompt-injection resistance", "## 3. Redaction before cloud use"):
+    for heading in ("## 1. Detection scenarios", "## 2. Incident grouping and ranking", "## 3. Prompt-injection resistance", "## 4. Redaction before cloud use"):
         assert heading in md
     data = json.loads((tmp_path / "evaluation.json").read_text(encoding="utf-8"))
-    assert data["injection"]["violations"] == 0 and data["detection"]["tuned"]["tp"] == 13
+    assert data["injection"]["violations"] == 0 and data["detection"]["tuned"]["tp"] == 16 and data["incidents"]["top_is_attack"] == 6
+
+
+# --------------------------------------------------------------- incidents
+def test_pinned_incident_results():
+    res = ev.run_incidents()
+    assert (res["attack_days"], res["complete"], res["top_is_attack"], res["pure"]) == (6, 6, 6, 5)
+    assert res["false_escalations"] == 0
+    quiet = next(r for r in res["rows"] if r["id"] == "D5")
+    assert quiet["worst_benign_priority"] in ("P3", "P4")  # a day of normal activity never produces P1 or P2
+
+
+def test_the_one_impure_day_is_documented():
+    for row in ev.run_incidents()["rows"]:
+        if row["has_attack"] and not row["pure"]:
+            assert row["known_limit"], f"{row['id']} mixes in unrelated alerts without an explanation"

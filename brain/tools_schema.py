@@ -68,6 +68,29 @@ TOOLS = {
             "additionalProperties": False,
         },
     },
+    "recent_incidents": {
+        "description": "List the ranked incident queue (alerts grouped into incidents with a priority P1 to P4). Use this first for 'what is going on' or 'what should I look at first'.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "How many incidents to return, such as 5."},
+                "min_priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4"], "description": "Only incidents at this priority or higher. Omit for all."},
+                "status": {"type": "string", "enum": ["open", "investigating", "closed"], "description": "Omit to list open and investigating incidents."},
+            },
+            "additionalProperties": False,
+        },
+    },
+    "get_incident": {
+        "description": "Full detail of one incident: timeline of alerts, why it has its priority, entities and suggested next steps.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "incident_id": {"type": "integer", "minimum": 1, "description": "The number in an id like INC-12 (use 12)."},
+            },
+            "required": ["incident_id"],
+            "additionalProperties": False,
+        },
+    },
     # ---------- reversible (needs confirmation) ----------
     "block_ip": {
         "description": "Block a public IP address in the Windows Firewall (both directions). The user must confirm. Undo with unblock_ip.",
@@ -121,6 +144,18 @@ TOOLS = {
             "properties": {
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many to return, such as 10."},
             },
+            "additionalProperties": False,
+        },
+    },
+    "update_incident": {
+        "description": "Set an incident's status to open, investigating or closed. The user must confirm.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "incident_id": {"type": "integer", "minimum": 1, "description": "The number in an id like INC-12 (use 12)."},
+                "status": {"type": "string", "enum": ["open", "investigating", "closed"]},
+            },
+            "required": ["incident_id", "status"],
             "additionalProperties": False,
         },
     },

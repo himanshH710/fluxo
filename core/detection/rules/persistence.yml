@@ -1,0 +1,23 @@
+id: PERSISTENCE_SUSPICIOUS_STARTUP
+title: New startup entry that launches a program from a user-writable folder
+severity: high
+mitre: T1547.001
+tactic: persistence
+type: match
+event_types: [startup_entry_new]
+where:
+  - field: target
+    op: contains_any
+    value:
+      - /appdata/local/temp/
+      - /appdata/roaming/
+      - /downloads/
+      - /users/public/
+      - /programdata/
+      - /windows/temp/
+group_by: target
+cooldown_seconds: 3600
+summary: "New startup entry '{name}' in {location} runs {target}"
+enrich:
+  - kind: file_hash
+    field: target

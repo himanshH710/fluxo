@@ -19,6 +19,9 @@ tools:
   unblock_ip: reversible
   restore_file: reversible
   recent_actions: read
+  recent_incidents: read
+  get_incident: read
+  update_incident: reversible
   kill_process: disruptive
 
 # quarantine_file may only touch files inside these folders

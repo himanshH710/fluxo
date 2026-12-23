@@ -91,15 +91,17 @@ def test_failed_logon_collector_baseline_then_new_and_graceful_failure():
 
 # ------------------------------------------------------------ end to end
 def test_run_cycle_stores_alert_that_the_assistant_tool_can_read(tmp_path):
+    for i in range(25):
+        (tmp_path / f"f{i}.txt").write_text("original")
     watcher = FileWatcher(tmp_path, "pc")
     engine = DetectionEngine(load_rules())
     agent_run.run_cycle([watcher], engine)  # baseline
     for i in range(25):
-        (tmp_path / f"f{i}.txt").write_text("x")
+        (tmp_path / f"f{i}.txt").write_text("encrypted contents, now longer")
     events, alerts = agent_run.run_cycle([watcher], engine)
     assert len(events) == 25 and [a["rule"] for a in alerts] == ["MASS_FILE_CHANGE"]
     stored = recent_alerts(limit=5)
-    assert stored[0]["rule"] == "MASS_FILE_CHANGE" and stored[0]["mitre"] == "T1486"
+    assert stored[0]["rule"] == "MASS_FILE_CHANGE" and stored[0]["mitre"] == "T1486" and stored[0]["tactic"] == "impact"
 
 
 def test_broken_collector_does_not_stop_the_agent(capsys):

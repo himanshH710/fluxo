@@ -2,6 +2,7 @@ id: NEW_LISTENING_PORT
 title: A program started listening on a network port reachable from other machines
 severity: medium
 mitre: T1571
+tactic: command-and-control
 type: match
 event_types: [listen_port_new]
 where:

@@ -14,6 +14,39 @@ RULES_DIR = Path(__file__).with_name("rules")
 SEVERITIES = {"low", "medium", "high", "critical"}
 OPS = {"equals", "contains_any", "in", "not_in", "not_contains_any"}
 ENRICH_KINDS = {"ip", "file_hash"}
+TACTICS = {"initial-access", "execution", "persistence", "credential-access", "command-and-control", "exfiltration", "impact"}
+
+# Which event fields identify "things" an alert is about. Alerts that share one of these
+# are linked into the same incident (see incidents.py).
+ENTITY_FIELDS = {
+    "process_start": [("process", "name")],
+    "listen_port_new": [("process", "process"), ("port", "port")],
+    "failed_logon": [("user", "user"), ("ip", "ip")],
+    "startup_entry_new": [("process", "target")],
+    "file_created": [("folder", "root")],
+    "file_modified": [("folder", "root")],
+    "file_deleted": [("folder", "root")],
+    "usb_device_new": [("device", "mountpoint")],
+}
+NO_VALUE = {"", "-", "::1", "127.0.0.1", "0.0.0.0", "::", "?"}
+
+
+def _entity_value(kind: str, value) -> str | None:
+    text = "".join(ch for ch in str(value) if ch.isprintable()).strip()
+    if text.lower() in NO_VALUE:
+        return None
+    if kind == "process":
+        text = text.replace("\\", "/").split("/")[-1]  # keep only the program name
+    return text.lower()[:120] or None
+
+
+def extract_entities(event: dict) -> list[list[str]]:
+    found = []
+    for kind, field_name in ENTITY_FIELDS.get(event["type"], []):
+        value = _entity_value(kind, event["data"].get(field_name, ""))
+        if value and [kind, value] not in found:
+            found.append([kind, value])
+    return found
 
 
 class RuleError(ValueError):
@@ -49,10 +82,13 @@ def _validate(raw: dict, filename: str) -> dict:
         fail(f"severity must be one of {sorted(SEVERITIES)}")
     if raw["type"] not in ("match", "threshold"):
         fail("type must be 'match' or 'threshold'")
+    if "tactic" in raw and raw["tactic"] not in TACTICS:
+        fail(f"tactic must be one of {sorted(TACTICS)}")
     if not isinstance(raw["event_types"], list) or not raw["event_types"]:
         fail("event_types must be a non-empty list")
     rule = {
         "mitre": None,
+        "tactic": None,
         "group_by": "host",
         "cooldown_seconds": 300,
         "where": [],
@@ -153,6 +189,8 @@ class DetectionEngine:
             "severity": rule["severity"],
             "rule": rule["id"],
             "mitre": rule["mitre"],
+            "tactic": rule["tactic"],
+            "entities": extract_entities(event),
             "host": event["host"],
             "summary": rule["summary"].format_map(context)[:300],
             "enrich": targets,

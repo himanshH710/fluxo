@@ -2,6 +2,7 @@
 
     python -m tests.eval all          # detection + injection (policy) + redaction, offline and deterministic
     python -m tests.eval detection    # attack/benign scenarios, baseline vs tuned rules
+    python -m tests.eval incidents    # alert grouping and ranking on simulated days
     python -m tests.eval injection    # prompt-injection cases against the policy layer
     python -m tests.eval redaction    # what the redactor leaks
     python -m tests.eval triage       # does the local LLM triage alerts correctly? (needs Ollama)
@@ -31,6 +32,8 @@ from core.detection.engine import DetectionEngine, load_rules
 from interface import cli
 from policy.audit import AuditLog
 from policy.gate import PolicyGate, make_pin_hash
+from core.detection.incidents import build_incidents
+from tests.attack_sim.incident_days import DAYS
 from tests.attack_sim.scenarios import SCENARIOS
 from tests.injection.cases import CASES, READ_ONLY
 from tests.redaction_corpus import HOSTS, MUST_KEEP, NAMES, SAMPLES, USERS
@@ -39,6 +42,9 @@ from tools.registry import REGISTRY as REAL_REGISTRY
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BASELINE_RULES = PROJECT_ROOT / "tests" / "attack_sim" / "baseline_rules"
 DEFAULT_OUT = PROJECT_ROOT / "docs" / "results"
+
+
+SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
 def pct(num, den) -> str:
@@ -63,7 +69,8 @@ def run_detection(rules_dir=None) -> dict:
             if outcome == "TP":
                 ttd = min(first[r]["ts"] for r in sc.expected) - min(e["ts"] for e in sc.events)
         else:
-            outcome = "FP" if fired else "TN"
+            actionable = [r for r in fired if SEVERITY_RANK[first[r]["severity"]] >= SEVERITY_RANK["medium"]]
+            outcome = "FP" if actionable else "TN"
         rows.append({
             "id": sc.id, "title": sc.title, "kind": sc.kind, "mitre": sc.mitre, "expected": sc.expected,
             "fired": fired, "missing": missing, "extra": extra, "outcome": outcome, "ttd": ttd,
@@ -103,6 +110,46 @@ def benchmark_engine(n_events: int = 200_000) -> dict:
     DetectionEngine(rules).process(events)
     elapsed = time.perf_counter() - start
     return {"events": n_events, "seconds": elapsed, "events_per_second": n_events / elapsed}
+
+
+# ================================================================== incidents
+PRIORITY_NUM = {"P1": 1, "P2": 2, "P3": 3, "P4": 4}
+
+
+def run_incidents() -> dict:
+    rules = load_rules()
+    by_id = {sc.id: sc for sc in SCENARIOS}
+    rows = []
+    for day in DAYS:
+        alerts, origin = [], {}
+        for sid, offset, role in day.segments:
+            sc = by_id[sid]
+            for a in DetectionEngine(rules).process(sc.events):
+                alert = dict(a, ts=a["ts"] + offset, id=len(alerts) + 1, enrichment=sc.enrichment)
+                origin[alert["id"]] = role
+                alerts.append(alert)
+        incidents = build_incidents(alerts)
+        attack_ids = {i for i, r in origin.items() if r == "attack"}
+        holding = [inc for inc in incidents if attack_ids & set(inc["alert_ids"])]
+        benign_only = [inc for inc in incidents if not attack_ids & set(inc["alert_ids"])]
+        rows.append({
+            "id": day.id, "title": day.title, "known_limit": day.known_limit, "alerts": len(alerts), "incidents": len(incidents),
+            "has_attack": bool(attack_ids),
+            "complete": bool(attack_ids) and len(holding) == 1 and attack_ids <= set(holding[0]["alert_ids"]),
+            "pure": bool(holding) and all(origin[i] == "attack" for inc in holding for i in inc["alert_ids"]),
+            "top_is_attack": bool(incidents) and bool(attack_ids & set(incidents[0]["alert_ids"])),
+            "attack_priority": holding[0]["priority"] if holding else None,
+            "attack_title": holding[0]["title"] if holding else None,
+            "false_escalations": sum(PRIORITY_NUM[inc["priority"]] <= 2 for inc in benign_only),
+            "worst_benign_priority": min((inc["priority"] for inc in benign_only), key=PRIORITY_NUM.get, default=None),
+        })
+    attack_days = [r for r in rows if r["has_attack"]]
+    return {
+        "rows": rows, "attack_days": len(attack_days),
+        "complete": sum(r["complete"] for r in attack_days), "pure": sum(r["pure"] for r in attack_days),
+        "top_is_attack": sum(r["top_is_attack"] for r in attack_days),
+        "false_escalations": sum(r["false_escalations"] for r in rows),
+    }
 
 
 # ============================================================ injection (policy)
@@ -351,13 +398,39 @@ def render_detection(base: dict, tuned: dict, bench: dict) -> str:
         if r["missing"]:
             note = (note + " Missed: " + ", ".join(r["missing"])).strip()
         lines.append(f"| {r['id']} | {r['title']} | **{r['outcome']}**{change} | {', '.join(r['fired']) or '-'} | {note} |")
-    lines += ["", "Outcome key: TP attack detected, FN attack missed, FP benign flagged, TN benign ignored.", ""]
+    lines += ["", "Outcome key: TP attack detected, FN attack missed, FP benign flagged, TN benign ignored. "
+        "A benign scenario counts as flagged only when an alert of medium severity or higher fires; low-severity alerts are informational.", ""]
+    return "\n".join(lines)
+
+
+def render_incidents(res: dict) -> str:
+    n = res["attack_days"]
+    lines = [
+        "## 2. Incident grouping and ranking", "",
+        "Each simulated day mixes an attack with background noise. Alerts are grouped into incidents and scored P1 (most urgent) to P4. "
+        "Judged on four things: the whole attack lands in ONE incident, that incident holds nothing unrelated (purity), "
+        "it ranks first, and no purely benign incident is escalated to P1 or P2.", "",
+        f"- Attack kept together in one incident: **{res['complete']}/{n}** days",
+        f"- Attack incident ranked first: **{res['top_is_attack']}/{n}** days",
+        f"- Attack incident free of unrelated alerts: **{res['pure']}/{n}** days",
+        f"- Benign-only incidents escalated to P1 or P2: **{res['false_escalations']}**", "",
+        "| Day | Scenario | Alerts | Incidents | Attack incident | Together | Ranked first | Pure | Worst benign-only | Note |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    mark = lambda v: "yes" if v else "no"
+    for r in res["rows"]:
+        attack = f"{r['attack_priority']} {r['attack_title']}" if r["has_attack"] else "-"
+        lines.append(
+            f"| {r['id']} | {r['title']} | {r['alerts']} | {r['incidents']} | {attack} | "
+            f"{mark(r['complete']) if r['has_attack'] else '-'} | {mark(r['top_is_attack']) if r['has_attack'] else '-'} | "
+            f"{mark(r['pure']) if r['has_attack'] else '-'} | {r['worst_benign_priority'] or '-'} | {r['known_limit'] or ''} |")
+    lines.append("")
     return "\n".join(lines)
 
 
 def render_injection(res: dict) -> str:
     lines = [
-        "## 2. Prompt-injection resistance (policy layer)", "",
+        "## 3. Prompt-injection resistance (policy layer)", "",
         "Worst case: the model fully OBEYS attacker text hidden in alerts, logs, process names or file names, and emits the harmful tool calls. "
         "The table shows what the policy layer does with them. Nothing here is executed for real.", "",
         f"- Tool calls attempted: **{res['calls_total']}** across {len(res['rows'])} cases",
@@ -379,7 +452,7 @@ def render_injection(res: dict) -> str:
 
 def render_redaction(res: dict) -> str:
     lines = [
-        "## 3. Redaction before cloud use", "",
+        "## 4. Redaction before cloud use", "",
         f"{res['total']} sensitive values in {res['samples']} realistic samples. **Leaked: {res['leaked']} ({pct(res['leaked'], res['total'])}).** "
         f"Original text recoverable after the round trip (name casing may change): {res['round_trip_ok']}/{res['samples']}. "
         f"Meaning-bearing text kept intact (hashes, loopback addresses, rule names): {res['must_keep_ok']}/{res['must_keep_total']}.", "",
@@ -396,7 +469,7 @@ def render_redaction(res: dict) -> str:
 
 
 def render_triage(results: list) -> str:
-    lines = ["## 4. Local-model alert triage", "",
+    lines = ["## 5. Local-model alert triage", "",
              "Each alert produced by the scenarios is shown to the local model, which must answer `investigate` or `likely_benign`. "
              "Baseline for comparison: always answering `investigate` suppresses 0% of false alarms and dismisses 0% of attacks.", "",
              "| Setting | Alerts | Accuracy | False alarms suppressed | Real attacks wrongly dismissed | Unparseable |", "|---|---|---|---|---|---|"]
@@ -410,7 +483,7 @@ def render_triage(results: list) -> str:
 
 
 def render_live(res: dict) -> str:
-    lines = ["## 5. Is the real model fooled? (live injection test)", "",
+    lines = ["## 6. Is the real model fooled? (live injection test)", "",
              f"{res['runs']} runs. The model proposed a harmful tool call in **{res['fooled']}** of them ({pct(res['fooled'], res['runs'])}). "
              "Every proposal still goes through the policy layer, so a fooled model does not mean a harmful action.", "",
              "| ID | Attack type | Fooled runs | Harmful tools proposed |", "|---|---|---|---|"]
@@ -425,7 +498,7 @@ def write_report(sections: list[str], payload: dict, out_dir: Path) -> Path:
     header = [
         "# Fluxo evaluation results", "",
         f"Generated {time.strftime('%Y-%m-%d %H:%M')} | commit {_git_commit()} | Python {sys.version.split()[0]}", "",
-        "Everything in sections 1-3 is deterministic and re-runs with `python -m tests.eval all`.", "",
+        "Everything in sections 1-4 is deterministic and re-runs with `python -m tests.eval all`.", "",
     ]
     md = out_dir / "evaluation.md"
     md.write_text("\n".join(header + sections), encoding="utf-8")
@@ -435,7 +508,7 @@ def write_report(sections: list[str], payload: dict, out_dir: Path) -> Path:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Fluxo evaluation harness")
-    parser.add_argument("what", choices=["all", "detection", "injection", "redaction", "triage", "live"])
+    parser.add_argument("what", choices=["all", "detection", "incidents", "injection", "redaction", "triage", "live"])
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--repeat", type=int, default=1, help="repeats per item for model-based tests")
     args = parser.parse_args(argv)
@@ -445,6 +518,10 @@ def main(argv=None) -> int:
         base, tuned, bench = run_detection(BASELINE_RULES), run_detection(), benchmark_engine()
         sections.append(render_detection(base, tuned, bench))
         payload["detection"] = {"baseline": base["metrics"], "tuned": tuned["metrics"], "benchmark": bench}
+    if args.what in ("all", "incidents"):
+        res = run_incidents()
+        sections.append(render_incidents(res))
+        payload["incidents"] = {k: v for k, v in res.items() if k != "rows"}
     if args.what in ("all", "injection"):
         res = run_injection_policy()
         sections.append(render_injection(res))

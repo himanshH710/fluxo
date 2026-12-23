@@ -1,0 +1,10 @@
+id: NEW_REMOVABLE_DRIVE
+title: Removable drive connected
+severity: low
+mitre: T1091
+tactic: initial-access
+type: match
+event_types: [usb_device_new]
+group_by: mountpoint
+cooldown_seconds: 600
+summary: "Removable drive connected: {mountpoint} ({fstype})"

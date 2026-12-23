@@ -17,6 +17,7 @@ from brain.router import Router
 from brain.textcalls import extract_text_tool_call
 from brain.tools_schema import TOOLS, to_ollama
 from brain.untrusted import wrap_untrusted
+from core.detection.incidents import current_incidents, incident_detail, summarize_incident
 from core.enrich.service import usage
 from policy.gate import PolicyGate
 from core.store.db import get_actions
@@ -36,6 +37,8 @@ HELP = """Commands:
   /sent             show the last redacted request sent to the cloud
   /quota            show today's reputation-lookup usage (AbuseIPDB, VirusTotal)
   /actions          list response actions taken (blocks, quarantines, stopped processes)
+  /incidents        ranked incident queue (alerts grouped, scored P1-P4)
+  /incident <n>     full timeline and next steps for incident INC-<n>
   /quit             exit"""
 CLOUD_NOTICE = """Cloud mode sends REDACTED conversation text to Google's Gemini API.
  - IPs, usernames, computer name, e-mails, secrets and file paths are replaced by placeholders first.
@@ -112,6 +115,34 @@ def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
                 {"role": "tool", "tool_name": call.name, "content": wrap_untrusted(call.name, result)}
             )
     return "(stopped: too many tool steps in one turn)"
+
+
+def format_incident_list(incidents: list[dict]) -> str:
+    open_ones = [i for i in incidents if i["status"] != "closed"]
+    if not open_ones:
+        return "No open incidents."
+    lines = []
+    for inc in open_ones[:15]:
+        info = summarize_incident(inc)
+        lines.append(
+            f"  {info['priority']}  {info['id']:<8} score {info['score']:>3}  [{info['status']}]  {info['title']}"
+            f"  ({info['alert_count']} alert{'s' if info['alert_count'] != 1 else ''}, {info['last_alert']})"
+        )
+    return "\n".join(lines)
+
+
+def format_incident_detail(inc: dict) -> str:
+    d = incident_detail(inc)
+    lines = [f"{d['id']}  {d['priority']} (score {d['score']})  {d['title']}  [{d['status']}]",
+             f"  hosts: {', '.join(d['hosts'])}   stages: {' -> '.join(d['stages']) or '-'}   linked by: {d['linked_by']}",
+             "  Why this priority:"]
+    lines += [f"    {why}" for why in d["why_this_priority"]]
+    lines.append("  Timeline:")
+    for t in d["timeline"]:
+        lines.append(f"    {t['time']}  [{t['severity']}] {t['rule']} {t['mitre'] or ''}: {t['summary']}")
+    lines.append("  Suggested next steps:")
+    lines += [f"    - {step}" for step in d["suggested_next_steps"]]
+    return "\n".join(lines)
 
 
 def _cmd_cloud(router: Router, argument: str) -> None:
@@ -208,6 +239,14 @@ def main() -> int:
             continue
         if user == "/sent":
             _cmd_sent(router)
+            continue
+        if user == "/incidents":
+            print(format_incident_list(current_incidents()))
+            continue
+        if user.startswith("/incident "):
+            wanted = user.split(None, 1)[1].strip().upper().removeprefix("INC-")
+            match = next((i for i in current_incidents() if str(i["key"]) == wanted), None)
+            print(format_incident_detail(match) if match else "No incident with that number in the last 7 days.")
             continue
         if user == "/actions":
             rows = get_actions(limit=15)

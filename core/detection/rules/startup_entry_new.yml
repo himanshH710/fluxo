@@ -1,0 +1,21 @@
+id: NEW_STARTUP_ENTRY
+title: New startup entry (informational)
+severity: low
+mitre: T1547.001
+tactic: persistence
+type: match
+event_types: [startup_entry_new]
+where:
+  # Entries in user-writable folders are covered by PERSISTENCE_SUSPICIOUS_STARTUP.
+  - field: target
+    op: not_contains_any
+    value:
+      - /appdata/local/temp/
+      - /appdata/roaming/
+      - /downloads/
+      - /users/public/
+      - /programdata/
+      - /windows/temp/
+group_by: target
+cooldown_seconds: 3600
+summary: "New startup entry '{name}' in {location} runs {target}"

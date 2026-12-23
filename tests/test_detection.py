@@ -41,7 +41,7 @@ def test_only_exposed_listening_ports_alert(engine):
 
 
 def file_events(n, start=1000.0, step=1.0):
-    return [ev("file_created", {"root": "/w", "path": f"f{i}.txt"}, ts=start + i * step) for i in range(n)]
+    return [ev("file_modified", {"root": "/w", "path": f"f{i}.txt"}, ts=start + i * step) for i in range(n)]
 
 
 def test_mass_file_change_needs_threshold_inside_window(engine):

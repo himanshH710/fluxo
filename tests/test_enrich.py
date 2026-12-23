@@ -175,7 +175,7 @@ def test_rules_attach_enrichment_targets():
     assert proc[0]["enrich"] == [{"kind": "file_hash", "value": r"C:\Users\h\AppData\Local\Temp\x.exe"}]
     fails = [ev("failed_logon", {"user": "admin", "ip": "8.8.8.8", "logon_type": "3"}, ts=i) for i in range(5)]
     assert engine.process(fails)[0]["enrich"] == [{"kind": "ip", "value": "8.8.8.8"}]
-    mass = [ev("file_created", {"root": "/w", "path": f"f{i}"}, ts=2000 + i) for i in range(20)]
+    mass = [ev("file_modified", {"root": "/w", "path": f"f{i}"}, ts=2000 + i) for i in range(20)]
     assert engine.process(mass)[0]["enrich"] == []
 
 

@@ -35,6 +35,13 @@ def connect() -> sqlite3.Connection:
         conn.execute("ALTER TABLE alerts ADD COLUMN mitre TEXT")
     if "enrichment" not in columns:
         conn.execute("ALTER TABLE alerts ADD COLUMN enrichment TEXT")
+    if "tactic" not in columns:
+        conn.execute("ALTER TABLE alerts ADD COLUMN tactic TEXT")
+    if "entities" not in columns:
+        conn.execute("ALTER TABLE alerts ADD COLUMN entities TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS incident_state (incident_id INTEGER PRIMARY KEY, status TEXT NOT NULL, updated REAL NOT NULL)"
+    )
     conn.execute(
         "CREATE TABLE IF NOT EXISTS enrich_cache (key TEXT PRIMARY KEY, ts REAL NOT NULL, value TEXT NOT NULL)"
     )
@@ -70,10 +77,13 @@ def add_alert(
     ts: float | None = None,
     mitre: str | None = None,
     enrichment: list | None = None,
+    tactic: str | None = None,
+    entities: list | None = None,
 ) -> None:
     with closing(connect()) as conn, conn:
         conn.execute(
-            "INSERT INTO alerts (ts, severity, rule, host, summary, mitre, enrichment) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO alerts (ts, severity, rule, host, summary, mitre, enrichment, tactic, entities) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 ts if ts is not None else time.time(),
                 severity,
@@ -82,6 +92,8 @@ def add_alert(
                 summary,
                 mitre,
                 json.dumps(enrichment) if enrichment else None,
+                tactic,
+                json.dumps(entities) if entities else None,
             ),
         )
 
@@ -89,7 +101,7 @@ def add_alert(
 def get_alerts(limit: int = 50) -> list[sqlite3.Row]:
     with closing(connect()) as conn:
         return conn.execute(
-            "SELECT ts, severity, rule, host, summary, mitre, enrichment FROM alerts ORDER BY ts DESC LIMIT ?",
+            "SELECT id, ts, severity, rule, host, summary, mitre, enrichment, tactic, entities FROM alerts ORDER BY ts DESC LIMIT ?",
             (limit,),
         ).fetchall()
 
@@ -144,4 +156,28 @@ def mark_undone(action: str, target: str) -> None:
         conn.execute(
             "UPDATE response_actions SET status = 'undone' WHERE action = ? AND target = ? AND status = 'active'",
             (action, target),
+        )
+
+
+def alerts_since(ts: float) -> list[sqlite3.Row]:
+    """Alerts newer than `ts`, oldest first (input for incident building)."""
+    with closing(connect()) as conn:
+        return conn.execute(
+            "SELECT id, ts, severity, rule, host, summary, mitre, enrichment, tactic, entities "
+            "FROM alerts WHERE ts >= ? ORDER BY ts ASC, id ASC",
+            (ts,),
+        ).fetchall()
+
+
+# ---------------------------------------------------------------- incident state
+def get_incident_states() -> dict[int, str]:
+    with closing(connect()) as conn:
+        return {r["incident_id"]: r["status"] for r in conn.execute("SELECT incident_id, status FROM incident_state")}
+
+
+def set_incident_state(incident_id: int, status: str) -> None:
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO incident_state (incident_id, status, updated) VALUES (?, ?, ?)",
+            (incident_id, status, time.time()),
         )

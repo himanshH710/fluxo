@@ -1,0 +1,10 @@
+id: OUTBOUND_VOLUME_SPIKE
+title: Unusually large amount of data sent out
+severity: medium
+mitre: T1048
+tactic: exfiltration
+type: match
+event_types: [outbound_spike]
+group_by: host
+cooldown_seconds: 900
+summary: "Outbound traffic spike: {mb_sent} MB in {seconds}s ({mbps} Mbit/s, normally about {baseline_mbps})"

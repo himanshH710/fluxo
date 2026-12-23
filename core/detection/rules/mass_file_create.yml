@@ -1,0 +1,20 @@
+id: MASS_FILE_CREATE
+title: Many new files appeared in a short time (informational)
+severity: low
+mitre: T1486
+type: threshold
+event_types: [file_created]
+where:
+  - field: path
+    op: not_contains_any
+    value:
+      - node_modules/
+      - .git/
+      - __pycache__/
+      - venv/
+      - site-packages/
+threshold: 50
+window_seconds: 30
+group_by: root
+cooldown_seconds: 300
+summary: "{count} new files within {window_seconds}s under {root}"
