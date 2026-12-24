@@ -40,6 +40,17 @@ def connect() -> sqlite3.Connection:
     if "entities" not in columns:
         conn.execute("ALTER TABLE alerts ADD COLUMN entities TEXT")
     conn.execute(
+        """CREATE TABLE IF NOT EXISTS incident_reports (
+               incident_id INTEGER PRIMARY KEY,
+               ts REAL NOT NULL,
+               backend TEXT NOT NULL,
+               model TEXT NOT NULL,
+               mode TEXT NOT NULL,
+               source TEXT NOT NULL,
+               report TEXT NOT NULL
+           )"""
+    )
+    conn.execute(
         "CREATE TABLE IF NOT EXISTS incident_state (incident_id INTEGER PRIMARY KEY, status TEXT NOT NULL, updated REAL NOT NULL)"
     )
     conn.execute(
@@ -181,3 +192,18 @@ def set_incident_state(incident_id: int, status: str) -> None:
             "INSERT OR REPLACE INTO incident_state (incident_id, status, updated) VALUES (?, ?, ?)",
             (incident_id, status, time.time()),
         )
+
+
+# ------------------------------------------------------------------ AI reports
+def save_report(incident_id: int, result: dict, backend: str = "", model: str = "") -> None:
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO incident_reports (incident_id, ts, backend, model, mode, source, report) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (incident_id, time.time(), backend, model, result.get("mode", ""), result.get("source", ""), json.dumps(result, default=str)),
+        )
+
+
+def get_report(incident_id: int) -> dict | None:
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT report FROM incident_reports WHERE incident_id = ?", (incident_id,)).fetchone()
+    return json.loads(row["report"]) if row else None

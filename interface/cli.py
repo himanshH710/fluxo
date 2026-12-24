@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 
+from brain.analyst import generate_report, render_report
 from brain.coerce import coerce_args
 from brain.envfile import load_env, placeholder_keys
 from brain.providers.gemini import GeminiProvider
@@ -20,7 +21,7 @@ from brain.untrusted import wrap_untrusted
 from core.detection.incidents import current_incidents, incident_detail, summarize_incident
 from core.enrich.service import usage
 from policy.gate import PolicyGate
-from core.store.db import get_actions
+from core.store.db import get_actions, save_report
 from tools.registry import DESCRIBERS, REGISTRY
 
 MAX_STEPS = 5
@@ -39,6 +40,7 @@ HELP = """Commands:
   /actions          list response actions taken (blocks, quarantines, stopped processes)
   /incidents        ranked incident queue (alerts grouped, scored P1-P4)
   /incident <n>     full timeline and next steps for incident INC-<n>
+  /report <n>       AI analyst report for incident INC-<n> (checked for invented facts)
   /quit             exit"""
 CLOUD_NOTICE = """Cloud mode sends REDACTED conversation text to Google's Gemini API.
  - IPs, usernames, computer name, e-mails, secrets and file paths are replaced by placeholders first.
@@ -247,6 +249,18 @@ def main() -> int:
             wanted = user.split(None, 1)[1].strip().upper().removeprefix("INC-")
             match = next((i for i in current_incidents() if str(i["key"]) == wanted), None)
             print(format_incident_detail(match) if match else "No incident with that number in the last 7 days.")
+            continue
+        if user.startswith("/report"):
+            wanted = user[len("/report"):].strip().upper().removeprefix("INC-")
+            match = next((i for i in current_incidents() if str(i["key"]) == wanted), None)
+            if not match:
+                print("Usage: /report <incident number>   (see /incidents)")
+                continue
+            detail = incident_detail(match)
+            print("Writing the report (the first answer can take a minute)...")
+            result = generate_report(router, detail)
+            save_report(match["key"], result, backend=router.last_backend or "local", model=getattr(router.local, "model", ""))
+            print(render_report(result, detail, gate.tiers))
             continue
         if user == "/actions":
             rows = get_actions(limit=15)

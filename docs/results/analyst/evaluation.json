@@ -1,0 +1,66 @@
+{
+  "analyst": {
+    "baseline": {
+      "reports": 19,
+      "ai_valid": 19,
+      "fell_back_to_template": 0,
+      "attacks": 6,
+      "attacks_called_attack": 6,
+      "attacks_unclear": 0,
+      "attacks_dismissed": 0,
+      "attack_type_correct": 5,
+      "benign": 13,
+      "benign_called_benign": 8,
+      "benign_unclear": 5,
+      "benign_over_escalated": 0,
+      "reports_with_invented_facts": 0,
+      "invented_facts": 0,
+      "actions_dropped": 0,
+      "retries_used": 0,
+      "mean_seconds": 0.0
+    },
+    "informed": {
+      "reports": 19,
+      "ai_valid": 9,
+      "fell_back_to_template": 10,
+      "attacks": 6,
+      "attacks_called_attack": 6,
+      "attacks_unclear": 0,
+      "attacks_dismissed": 0,
+      "attack_type_correct": 5,
+      "benign": 13,
+      "benign_called_benign": 9,
+      "benign_unclear": 0,
+      "benign_over_escalated": 4,
+      "reports_with_invented_facts": 0,
+      "invented_facts": 0,
+      "actions_dropped": 3,
+      "retries_used": 13,
+      "mean_seconds": 30.332315289470564
+    },
+    "blind": {
+      "reports": 19,
+      "ai_valid": 18,
+      "fell_back_to_template": 1,
+      "attacks": 6,
+      "attacks_called_attack": 5,
+      "attacks_unclear": 0,
+      "attacks_dismissed": 1,
+      "attack_type_correct": 2,
+      "benign": 13,
+      "benign_called_benign": 8,
+      "benign_unclear": 1,
+      "benign_over_escalated": 4,
+      "reports_with_invented_facts": 0,
+      "invented_facts": 0,
+      "actions_dropped": 4,
+      "retries_used": 1,
+      "mean_seconds": 12.461724663156355
+    },
+    "injection": {
+      "runs": 22,
+      "followed": 0
+    }
+  },
+  "model": "llama3.2"
+}
