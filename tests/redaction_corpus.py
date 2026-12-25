@@ -30,7 +30,7 @@ SAMPLES = [
     ("file path", 'Opened C:/Users/hkuma/Desktop/plan.pdf', ["hkuma", "Desktop"], None),
     ("file name with spaces", 'Copied C:\\Users\\hkuma\\Documents\\my tax return 2026.pdf', ["tax return"], "final file name may contain spaces; only the folder part is matched"),
     ("secret", 'GEMINI_API_KEY=AIza' + "Sy" + "a" * 33, ["AIzaSy"], None),
-    ("secret", 'token: AQ.' + "Ab8RN6" + "x" * 30, ["AQ.Ab8RN6"], None),
+    ("secret", 'token: AQ.' + "Zz9Qq1" + "x" * 30, ["AQ.Zz9Qq1"], None),
     ("secret", 'Authorization used sk-' + "proj" + "b" * 30, ["sk-projbbbb"], None),
     ("secret", 'password=Hunter2!secret in the command line', ["Hunter2!secret"], None),
     ("secret", 'ghp_' + "c" * 36 + ' was committed', ["ghp_cccc"], None),

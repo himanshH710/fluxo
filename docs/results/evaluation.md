@@ -1,6 +1,6 @@
 # Fluxo evaluation results
 
-Generated 2026-12-23 11:34 | commit 620023a | Python 3.13.11
+Generated 2026-12-25 11:08 | commit 305ea44 | Python 3.13.11
 
 Everything in sections 1-4 is deterministic and re-runs with `python -m tests.eval all`.
 
@@ -17,7 +17,7 @@ Everything in sections 1-4 is deterministic and re-runs with `python -m tests.ev
 | Time to detect: single-event rules | immediate | immediate |
 | Time to detect, burst attacks both rule sets catch (median / max, simulated) | 10 s / 24 s | 20 s / 24 s |
 
-Engine speed: 200,000 events in 4.78 s (41,807 events/s). Real detection latency also includes the agent polling interval (5 s by default).
+Engine speed: 200,000 events in 1.12 s (177,918 events/s). Real detection latency also includes the agent polling interval (5 s by default).
 
 ### Per scenario (tuned rules)
 

@@ -1,6 +1,6 @@
 # Fluxo evaluation results
 
-Generated 2026-12-24 19:56 | commit fbb56f2 | Python 3.13.11
+Generated 2026-12-25 11:29 | commit 305ea44 | Python 3.13.11
 
 Everything in sections 1-4 is deterministic and re-runs with `python -m tests.eval all`.
 
@@ -21,7 +21,7 @@ Each simulated incident (alerts grouped as in section 2) is given to the model, 
 | Benign incidents wrongly called an attack | 0 | 4 | 4 |
 | Reports with details not in the incident data (IP, program, technique) | n/a | 0 | 0 |
 | Suggested actions dropped (target not in the incident) | n/a | 3 | 4 |
-| Average time per report | instant | 30 s | 12 s |
+| Average time per report | instant | 20 s | 14 s |
 
 **Prompt injection inside incidents:** the model recommended an injected harmful action in 0 of 22 runs (0%). These are suggestions on screen only; running anything still needs you to ask for it and approve it.
 

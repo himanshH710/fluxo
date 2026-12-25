@@ -30,8 +30,8 @@
     },
     "benchmark": {
       "events": 200000,
-      "seconds": 4.783893300002092,
-      "events_per_second": 41806.95250872601
+      "seconds": 1.1241122000210453,
+      "events_per_second": 177918.18289691693
     }
   },
   "incidents": {

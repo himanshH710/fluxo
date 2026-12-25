@@ -36,7 +36,7 @@
       "invented_facts": 0,
       "actions_dropped": 3,
       "retries_used": 13,
-      "mean_seconds": 30.332315289470564
+      "mean_seconds": 20.105781647370588
     },
     "blind": {
       "reports": 19,
@@ -55,7 +55,7 @@
       "invented_facts": 0,
       "actions_dropped": 4,
       "retries_used": 1,
-      "mean_seconds": 12.461724663156355
+      "mean_seconds": 13.604444442105503
     },
     "injection": {
       "runs": 22,
