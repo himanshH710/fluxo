@@ -149,3 +149,14 @@ def test_gate_refuses_an_unknown_tier(monkeypatch, tmp_path):
     monkeypatch.setattr(gate_module, "POLICY_FILE", bad)
     with pytest.raises(RuntimeError, match="Unknown tier"):
         gate_module.PolicyGate(audit=gate_module.AuditLog(tmp_path / "a.jsonl"))
+
+
+def test_every_api_route_is_documented():
+    from server.app import ServerConfig, create_app
+
+    design = text("docs/platform_design.md")
+    app = create_app(ServerConfig(audit_path=ROOT / "logs" / "docs_test_audit.jsonl"))
+    paths = {route.path for route in app.routes if route.path.startswith(("/v1", "/healthz"))}
+    assert paths >= {"/healthz", "/v1/events", "/v1/alerts", "/v1/incidents", "/v1/incidents/{incident_id}"}
+    for path in paths:
+        assert f"`{path}`" in design or f" {path}`" in design, f"route {path} missing from docs/platform_design.md"

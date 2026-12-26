@@ -17,11 +17,13 @@ from agent.collectors.startup import StartupEntryCollector
 from agent.collectors.traffic import OutboundVolumeCollector
 from agent.collectors.usb import UsbCollector
 from agent.fim import FileWatcher
+from agent.transport import Transport
 from brain.envfile import load_env, placeholder_keys
 from core.detection.engine import DetectionEngine, load_rules
 from core.detection.incidents import current_incidents
 from core.enrich.service import enrich_targets, summarize
-from core.store.db import PROJECT_ROOT, add_alert, add_events, prune_events
+from core.pipeline import store_and_detect
+from core.store.db import PROJECT_ROOT, prune_events
 
 
 def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets) -> tuple[list, list]:
@@ -32,20 +34,7 @@ def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets
             events.extend(collector.poll())
         except Exception as e:  # one broken collector must not stop the agent
             print(f"[warn] {type(collector).__name__} failed: {e}")
-    add_events(events)
-    alerts = engine.process(events)
-    for a in alerts:
-        a["enrichment"] = None
-        if a.get("enrich") and enricher is not None:
-            try:
-                a["enrichment"] = enricher(a["enrich"]) or None
-            except Exception as e:  # enrichment is a bonus; never lose the alert
-                print(f"[warn] enrichment failed: {type(e).__name__}")
-        add_alert(
-            a["severity"], a["rule"], a["host"], a["summary"],
-            ts=a["ts"], mitre=a["mitre"], enrichment=a["enrichment"],
-            tactic=a.get("tactic"), entities=a.get("entities"),
-        )
+    alerts = store_and_detect(events, engine, enricher)
     return events, alerts
 
 
@@ -61,6 +50,62 @@ def announce_incidents(seen: dict) -> list[str]:
     return lines
 
 
+def build_collectors(host: str, watch: str, auth_logs: bool = False) -> list:
+    collectors = [
+        ProcessCollector(host), ListenPortCollector(host), FileWatcher(watch, host),
+        UsbCollector(host), OutboundVolumeCollector(host),
+    ]
+    if sys.platform == "win32":
+        collectors.append(StartupEntryCollector(host))
+    if auth_logs:
+        collectors.append(FailedLogonCollector(host))
+    return collectors
+
+
+def run_cycle_remote(collectors: list, transport: Transport) -> tuple[list, dict]:
+    """Poll every collector once and hand the events to the transport (no local detection)."""
+    events = []
+    for collector in collectors:
+        try:
+            events.extend(collector.poll())
+        except Exception as e:  # one broken collector must not stop the agent
+            print(f"[warn] {type(collector).__name__} failed: {e}")
+    transport.enqueue(events)
+    return events, transport.flush()
+
+
+def _read_token(path: str | None) -> str:
+    if path:
+        return Path(path).read_text(encoding="utf-8").strip()
+    return os.getenv("FLUXO_AGENT_TOKEN", "").strip()
+
+
+def main_remote(args, host: str, collectors: list) -> int:
+    try:
+        transport = Transport(args.server, _read_token(args.token_file), PROJECT_ROOT / "data" / "spool.jsonl",
+                              allow_insecure=args.allow_insecure_http)
+    except (ValueError, OSError) as e:
+        print(f"Cannot start in server mode: {e}")
+        return 2
+    print(f"Fluxo agent on {host} (server mode)")
+    print(f"  sending to   : {args.server}")
+    print(f"  watching     : {Path(args.watch).resolve()}")
+    print(f"  interval     : {max(1.0, args.interval):g}s   (events waiting from earlier: {transport.pending()})")
+    run_cycle_remote(collectors, transport)  # first cycle only records a baseline
+    print("Baseline recorded. Sending events... (Ctrl+C to stop)")
+    last_status = "ok"
+    try:
+        while True:
+            time.sleep(max(1.0, args.interval))
+            events, result = run_cycle_remote(collectors, transport)
+            if result["sent"] or result["status"] != last_status:
+                print(f"[{result['status']}] sent {result['sent']}, rejected {result['rejected']}, waiting {result['pending']}")
+            last_status = result["status"]
+    except KeyboardInterrupt:
+        print("\nAgent stopped. Unsent events stay in data\\spool.jsonl and go out next time.")
+    return 0
+
+
 def main() -> int:
     load_env()
     for name in placeholder_keys():
@@ -69,20 +114,18 @@ def main() -> int:
     parser.add_argument("--watch", default=str(PROJECT_ROOT / "data" / "watched"), help="folder to monitor")
     parser.add_argument("--interval", type=float, default=5.0, help="seconds between checks (minimum 1)")
     parser.add_argument("--auth-logs", action="store_true", help="also watch failed Windows logons (needs administrator)")
+    parser.add_argument("--server", help="send events to a Fluxo server instead of detecting locally, e.g. http://127.0.0.1:8000")
+    parser.add_argument("--token-file", help="file holding the agent token (or set FLUXO_AGENT_TOKEN)")
+    parser.add_argument("--allow-insecure-http", action="store_true", help="allow plain HTTP to another machine (lab only)")
     args = parser.parse_args()
     interval = max(1.0, args.interval)
 
     host = socket.gethostname()
-    engine = DetectionEngine(load_rules())
-    collectors = [
-        ProcessCollector(host), ListenPortCollector(host), FileWatcher(args.watch, host),
-        UsbCollector(host), OutboundVolumeCollector(host),
-    ]
-    if sys.platform == "win32":
-        collectors.append(StartupEntryCollector(host))
-    if args.auth_logs:
-        collectors.append(FailedLogonCollector(host))
+    collectors = build_collectors(host, args.watch, args.auth_logs)
+    if args.server:
+        return main_remote(args, host, collectors)
 
+    engine = DetectionEngine(load_rules())
     auto_enrich = os.getenv("ENRICH_AUTO", "1") != "0"
     enricher = enrich_targets if auto_enrich else None
 

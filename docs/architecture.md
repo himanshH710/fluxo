@@ -7,6 +7,9 @@ Fluxo is a single-machine prototype built from small components with narrow jobs
 | Component | Where | Job |
 |---|---|---|
 | Collectors | `agent/collectors/`, `agent/fim.py` | Produce events: new processes, new listening ports, file changes in a watched folder, USB drives, startup entries, outbound volume, failed logons (optional, needs admin). Command lines, file contents and volume labels are never collected. |
+| Agent transport | `agent/transport.py` | In server mode, spools events to disk and sends them in batches with backoff; refuses plain HTTP to other machines. |
+| Event schema | `core/schema.py` | The normalized (ECS-aligned) wire format and its lossless conversion to the internal event dictionaries. |
+| Server | `server/` | Authenticated ingest and query API, agent tokens, rate limits, admin CLI. See `docs/platform_design.md`. |
 | Agent loop | `agent/run.py` | Polls collectors every 5 s, stores events, runs the rules, enriches and stores alerts, announces incidents. The first poll only records a baseline. |
 | Detection engine | `core/detection/engine.py`, `core/detection/rules/*.yml` | Deterministic rules of two kinds: `match` (one event) and `threshold` (N events in a window, grouped by a field). Adds MITRE technique, attack stage and entities to each alert. |
 | Enrichment | `core/enrich/` | AbuseIPDB for public IPs, VirusTotal for file hashes. Shared cache and call log enforce free-tier limits across processes. Only public IPs and SHA-256 hashes ever leave the machine. |
@@ -20,6 +23,10 @@ Fluxo is a single-machine prototype built from small components with narrow jobs
 | Tools | `tools/query/`, `tools/response/` | The 13 tools the AI may request. |
 | CLI | `interface/cli.py` | Chat loop and commands. |
 | Evaluation | `tests/eval.py`, `tests/attack_sim/`, `tests/injection/`, `tests/redaction_corpus.py` | Scenarios with ground truth, injection cases, redaction corpus, model-based tests. |
+
+## Server mode
+
+With `--server`, the agent only collects and ships events. The server validates each event against the schema, checks it belongs to the agent's registered host, drops duplicates and runs the same `detect_and_store` pipeline used locally. A test posts every evaluation scenario through the API and checks the alerts are identical to the local result. Full design: [platform_design.md](platform_design.md).
 
 ## Data flow
 
@@ -92,6 +99,8 @@ Set in `.env` (never committed):
 | `FLUXO_PIN_HASH` | scrypt hash of the PIN for the disruptive tier |
 | `FLUXO_PROTECTED_IPS` | extra addresses that can never be blocked |
 | `FLUXO_EXFIL_MIN_MB`, `FLUXO_INCIDENT_GAP_SECONDS`, `FLUXO_DB` | traffic spike floor, incident time gap, database path |
+| `FLUXO_AGENT_TOKEN` | the agent's token in server mode (or use `--token-file`) |
+| `FLUXO_SERVER_AUDIT`, `FLUXO_SERVER_ENRICH` | server audit log path; set to 1 to enrich alerts on the server |
 
 ## Detection rules
 

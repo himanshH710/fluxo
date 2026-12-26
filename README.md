@@ -118,6 +118,19 @@ You can also just ask in plain language, for example "what is going on, and what
 
 Firewall actions need an administrator PowerShell. Open one only for those tests and close it afterwards.
 
+## Server mode (preview)
+
+Several machines can report to one server. Agents send normalized events over HTTPS with a token; the server validates them, runs the same detection pipeline and stores the alerts. Design and API: [docs/platform_design.md](docs/platform_design.md).
+
+```powershell
+python -m server.admin create-agent --name lab-pc --host PC-NAME --scopes ingest,read   # prints the token once
+python -m server.run --port 8000                                                      # window 1: the server
+$env:FLUXO_AGENT_TOKEN = "paste the token here"
+python -m agent.run --server http://127.0.0.1:8000                                    # window 2: an agent in server mode
+```
+
+`PC-NAME` must be the computer name the agent reports (run `hostname` to see it). Plain HTTP is accepted only on this machine; use TLS for anything else. Query with `curl` and the same token, for example `/v1/alerts` and `/v1/incidents`.
+
 ## Evaluation
 
 Reproduce everything below with `python -m tests.eval all`. Reports are written to `docs/results/`. Details and caveats: [docs/evaluation.md](docs/evaluation.md).
@@ -149,8 +162,9 @@ The benign scenarios are deliberately hard (installers, updaters, developer tool
 ## Project layout
 
 ```
-agent/        collectors (processes, ports, files, USB, startup, traffic, logons) and the agent loop
-core/         detection engine and rules, incident builder, enrichment, SQLite store
+agent/        collectors (processes, ports, files, USB, startup, traffic, logons), the agent loop and the server transport
+server/       ingest and query API, agent tokens, rate limiting, admin tool
+core/         detection engine and rules, incident builder, enrichment, event schema, SQLite store
 brain/        model providers (Ollama, Gemini), router, redactor, AI analyst, prompts
 policy/       the policy gate, allowlist and tamper-evident audit log
 tools/        read-only tools and response actions
@@ -172,7 +186,7 @@ scripts/      repository checks (for example, a secrets scan)
 
 ## Roadmap
 
-Move from one machine to a small platform: normalized event schema, authenticated ingest API, PostgreSQL, Docker Compose, more log sources (Linux, Suricata, web server), Sigma rule import, a web dashboard, playbooks with approval and rollback, and CI with security scans.
+Move from one machine to a small platform. Done: normalized event schema and an authenticated ingest API. Next: PostgreSQL, Docker Compose with a TLS proxy, more log sources (Linux, Suricata, web server), Sigma rule import, a web dashboard, playbooks with approval and rollback, and CI with security scans.
 
 ## Responsible use
 

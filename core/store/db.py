@@ -67,6 +67,24 @@ def connect() -> sqlite3.Connection:
            )"""
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_events_ts ON events (ts)")
+    event_cols = {row["name"] for row in conn.execute("PRAGMA table_info(events)")}
+    if "event_id" not in event_cols:
+        conn.execute("ALTER TABLE events ADD COLUMN event_id TEXT")
+    if "agent_id" not in event_cols:
+        conn.execute("ALTER TABLE events ADD COLUMN agent_id TEXT")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_id ON events (event_id) WHERE event_id IS NOT NULL")
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS agents (
+               agent_id TEXT PRIMARY KEY,
+               name TEXT NOT NULL,
+               host TEXT NOT NULL,
+               scopes TEXT NOT NULL,
+               token_hash TEXT NOT NULL UNIQUE,
+               created REAL NOT NULL,
+               last_seen REAL,
+               revoked INTEGER NOT NULL DEFAULT 0
+           )"""
+    )
     conn.execute(
         """CREATE TABLE IF NOT EXISTS response_actions (
                id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,3 +225,48 @@ def get_report(incident_id: int) -> dict | None:
     with closing(connect()) as conn:
         row = conn.execute("SELECT report FROM incident_reports WHERE incident_id = ?", (incident_id,)).fetchone()
     return json.loads(row["report"]) if row else None
+
+
+# ------------------------------------------------------------- server: events and agents
+def add_events_deduped(events: list[dict], agent_id: str | None = None) -> list[dict]:
+    """Insert events that carry an `event_id`; return only the ones that were NEW (duplicates are ignored)."""
+    fresh = []
+    with closing(connect()) as conn, conn:
+        for e in events:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO events (ts, type, host, data, event_id, agent_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (e["ts"], e["type"], e["host"], json.dumps(e["data"], default=str), e.get("event_id"), agent_id),
+            )
+            if cur.rowcount:
+                fresh.append(e)
+    return fresh
+
+
+def create_agent(agent_id: str, name: str, host: str, scopes: str, token_hash: str) -> None:
+    with closing(connect()) as conn, conn:
+        conn.execute(
+            "INSERT INTO agents (agent_id, name, host, scopes, token_hash, created) VALUES (?, ?, ?, ?, ?, ?)",
+            (agent_id, name, host, scopes, token_hash, time.time()),
+        )
+
+
+def find_agent_by_token_hash(token_hash: str):
+    with closing(connect()) as conn:
+        return conn.execute("SELECT * FROM agents WHERE token_hash = ?", (token_hash,)).fetchone()
+
+
+def touch_agent(agent_id: str) -> None:
+    with closing(connect()) as conn, conn:
+        conn.execute("UPDATE agents SET last_seen = ? WHERE agent_id = ?", (time.time(), agent_id))
+
+
+def list_agents() -> list[sqlite3.Row]:
+    with closing(connect()) as conn:
+        return conn.execute(
+            "SELECT agent_id, name, host, scopes, created, last_seen, revoked FROM agents ORDER BY created"
+        ).fetchall()
+
+
+def revoke_agent(agent_id: str) -> bool:
+    with closing(connect()) as conn, conn:
+        return conn.execute("UPDATE agents SET revoked = 1 WHERE agent_id = ?", (agent_id,)).rowcount > 0
