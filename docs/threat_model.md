@@ -57,6 +57,7 @@ Server mode adds a network service and therefore a new attacker: anyone who can 
 | T19 | **Eavesdropping or tampering in transit** | server refuses plain HTTP on non-loopback addresses; agent refuses plain HTTP to other machines | Both have explicit lab overrides; a misconfigured proxy would weaken this. No signed batches. |
 | T20 | **Server compromise or database theft** | tokens stored hashed; audit log holds counts and ids only; no network endpoint creates tokens | Events and alerts are stored unencrypted; the server holds all agents' telemetry. |
 | T21 | **Replay of captured batches** | unique event ids make replays no-ops; time window rejects very old or future events | A replay within the window is accepted as duplicates but reveals nothing new. |
+| T23 | **Database credentials exposed** | the URL lives in `.env` (git-ignored) or the environment; SQLAlchemy never prints the password; `scripts/check_secrets.py` scans tracked files; tests use throw-away databases only | The password is in plain text in `.env`. A least-privilege database user and a secrets manager are the proper next step. |
 | T22 | **Detection state reset on restart** | none (documented) | An attack that straddles a server restart may alert late. |
 
 Tested in `tests/test_server.py`, `tests/test_transport.py`, `tests/test_admin.py` and `tests/test_schema.py`, plus a manual end-to-end run between separate processes.

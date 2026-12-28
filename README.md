@@ -129,6 +129,15 @@ $env:FLUXO_AGENT_TOKEN = "paste the token here"
 python -m agent.run --server http://127.0.0.1:8000                                    # window 2: an agent in server mode
 ```
 
+To store data in PostgreSQL instead of the local SQLite file, start a database and set `FLUXO_DB_URL` before running the server or the chat (tables are created by migrations automatically). With Docker:
+
+```powershell
+docker run --name fluxo-pg -e POSTGRES_USER=fluxo -e POSTGRES_PASSWORD=choose-a-password -e POSTGRES_DB=fluxo -p 5433:5432 -d postgres:16
+$env:FLUXO_DB_URL = "postgresql+psycopg://fluxo:choose-a-password@localhost:5433/fluxo"
+```
+
+The test suite can also run against PostgreSQL: create a second database (`docker exec fluxo-pg createdb -U fluxo fluxo_test`), then set `FLUXO_TEST_PG_URL` to its URL and run `python -m pytest tests -q`. Measure ingest speed with `python scripts/benchmark_ingest.py`.
+
 `PC-NAME` must be the computer name the agent reports (run `hostname` to see it). Plain HTTP is accepted only on this machine; use TLS for anything else. Query with `curl` and the same token, for example `/v1/alerts` and `/v1/incidents`.
 
 ## Evaluation
@@ -186,7 +195,7 @@ scripts/      repository checks (for example, a secrets scan)
 
 ## Roadmap
 
-Move from one machine to a small platform. Done: normalized event schema and an authenticated ingest API. Next: PostgreSQL, Docker Compose with a TLS proxy, more log sources (Linux, Suricata, web server), Sigma rule import, a web dashboard, playbooks with approval and rollback, and CI with security scans.
+Move from one machine to a small platform. Done: normalized event schema, an authenticated ingest API, and storage on SQLite or PostgreSQL with migrations. Next: Docker Compose with a TLS proxy, more log sources (Linux, Suricata, web server), Sigma rule import, a web dashboard, playbooks with approval and rollback, and CI with security scans.
 
 ## Responsible use
 

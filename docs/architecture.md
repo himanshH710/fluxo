@@ -14,7 +14,7 @@ Fluxo is a single-machine prototype built from small components with narrow jobs
 | Detection engine | `core/detection/engine.py`, `core/detection/rules/*.yml` | Deterministic rules of two kinds: `match` (one event) and `threshold` (N events in a window, grouped by a field). Adds MITRE technique, attack stage and entities to each alert. |
 | Enrichment | `core/enrich/` | AbuseIPDB for public IPs, VirusTotal for file hashes. Shared cache and call log enforce free-tier limits across processes. Only public IPs and SHA-256 hashes ever leave the machine. |
 | Incident builder | `core/detection/incidents.py` | Groups alerts into incidents, scores and ranks them (see below). |
-| Store | `core/store/db.py` | SQLite: events, alerts, incident status, AI reports, response journal, enrichment cache. |
+| Store | `core/store/db.py`, `core/store/schema.py`, `migrations/` | SQLAlchemy over SQLite (default) or PostgreSQL: events, alerts, incident status, AI reports, response journal, agents, enrichment cache. Versioned migrations (Alembic) for PostgreSQL. |
 | Router | `brain/router.py` | Chooses the local model (default) or the optional cloud model, with rate limits, a call cap and automatic fallback to local. |
 | Redactor | `brain/redactor.py` | Replaces IPs, user and computer names, e-mails, secrets, MAC addresses and file paths with placeholders before text leaves the machine, and restores them in replies. |
 | AI analyst | `brain/analyst.py` | Produces an incident report as strict JSON and validates it (evidence ids, invented facts, action targets). Falls back to a template report. |
@@ -50,7 +50,7 @@ Every tool call passes these steps in order:
 
 Additional guards in the chat loop: at most 6 tool calls per user turn, and a tool call written as plain text is honoured only when the whole reply is one JSON object naming an exposed tool.
 
-## Data model (SQLite)
+## Data model (SQLite or PostgreSQL)
 
 | Table | Holds |
 |---|---|
@@ -59,7 +59,10 @@ Additional guards in the chat loop: at most 6 tool calls per user turn, and a to
 | incident_state | open, investigating or closed, per incident |
 | incident_reports | the latest AI report per incident (with backend and model) |
 | response_actions | journal of blocks, quarantines, stopped processes, with undo status |
+| agents | server mode: agent id, bound host, scopes, hashed token, last seen, revoked flag |
 | enrich_cache, enrich_calls | cached lookups and the call log used for rate limits |
+
+The schema is defined once in `core/store/schema.py`. PostgreSQL databases are created by versioned migrations (`python -m core.store.migrate upgrade`, also run automatically on start); a test checks that the migrations produce exactly the schema the code expects. Old SQLite files from earlier versions are upgraded in place and keep their data.
 
 ## Trust boundaries
 
@@ -98,7 +101,10 @@ Set in `.env` (never committed):
 | `ENRICH_AUTO`, `ENRICH_ABUSEIPDB_DAILY_CAP`, `ENRICH_VIRUSTOTAL_DAILY_CAP` | automatic enrichment and daily caps |
 | `FLUXO_PIN_HASH` | scrypt hash of the PIN for the disruptive tier |
 | `FLUXO_PROTECTED_IPS` | extra addresses that can never be blocked |
-| `FLUXO_EXFIL_MIN_MB`, `FLUXO_INCIDENT_GAP_SECONDS`, `FLUXO_DB` | traffic spike floor, incident time gap, database path |
+| `FLUXO_EXFIL_MIN_MB`, `FLUXO_INCIDENT_GAP_SECONDS`, `FLUXO_DB` | traffic spike floor, incident time gap, SQLite database path |
+| `FLUXO_DB_URL` | use PostgreSQL (or another database URL) instead of the SQLite file |
+| `FLUXO_SCHEMA_MODE` | `migrate` (Alembic migrations, default for PostgreSQL) or `create_all` (default for SQLite) |
+| `FLUXO_TEST_PG_URL` | tests only: run the whole suite against this PostgreSQL database |
 | `FLUXO_AGENT_TOKEN` | the agent's token in server mode (or use `--token-file`) |
 | `FLUXO_SERVER_AUDIT`, `FLUXO_SERVER_ENRICH` | server audit log path; set to 1 to enrich alerts on the server |
 

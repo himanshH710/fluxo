@@ -160,3 +160,15 @@ def test_every_api_route_is_documented():
     assert paths >= {"/healthz", "/v1/events", "/v1/alerts", "/v1/incidents", "/v1/incidents/{incident_id}"}
     for path in paths:
         assert f"`{path}`" in design or f" {path}`" in design, f"route {path} missing from docs/platform_design.md"
+
+
+def test_every_setting_the_code_reads_is_documented():
+    """A setting that exists in code but nowhere in the docs is a setting nobody can find."""
+    prefixes = ("FLUXO_", "ENRICH_", "OLLAMA_", "GEMINI_", "ABUSEIPDB_", "VIRUSTOTAL_")
+    names = set()
+    for folder in ("agent", "brain", "core", "interface", "policy", "server", "tools", "scripts"):
+        for path in (ROOT / folder).rglob("*.py"):
+            names |= {n for n in re.findall(r"""getenv\(\s*["']([A-Z0-9_]+)["']""", path.read_text(encoding="utf-8")) if n.startswith(prefixes)}
+    documented = text("docs/architecture.md") + text(".env.example") + text("README.md")
+    missing = sorted(n for n in names if n not in documented)
+    assert not missing, f"settings read by the code but not documented: {missing}"

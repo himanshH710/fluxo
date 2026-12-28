@@ -1,103 +1,113 @@
-"""Tiny SQLite store: raw events and alerts."""
+"""Storage for events, alerts, incidents, agents and caches.
+
+One module, two databases: SQLite (the default, a single local file) and PostgreSQL
+(set FLUXO_DB_URL). The rest of Fluxo only calls the functions below, so it does not know
+or care which database is behind them. Rows come back as mappings: row["column"].
+
+    FLUXO_DB_URL=postgresql+psycopg://user:password@host:5432/fluxo     use PostgreSQL
+    FLUXO_DB=path\\to\\file.db                                            use a specific SQLite file
+    (neither)                                                            data/fluxo.db in the project
+"""
 
 import json
 import os
-import sqlite3
+import threading
 import time
-from contextlib import closing
 from pathlib import Path
 
+from sqlalchemy import create_engine, delete, func, inspect, select, text, update
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import URL, Engine
+from sqlalchemy.pool import NullPool
+
+from core.store import schema as t
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_engines: dict[str, Engine] = {}
+_lock = threading.Lock()
 
 
+# ------------------------------------------------------------------- connection
 def db_path() -> Path:
     return Path(os.getenv("FLUXO_DB", PROJECT_ROOT / "data" / "fluxo.db"))
 
 
-def connect() -> sqlite3.Connection:
-    path = db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS alerts (
-               id INTEGER PRIMARY KEY AUTOINCREMENT,
-               ts REAL NOT NULL,
-               severity TEXT NOT NULL,
-               rule TEXT NOT NULL,
-               host TEXT NOT NULL,
-               summary TEXT NOT NULL
-           )"""
-    )
-    # Older databases (part 2) have no mitre column: add it once.
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(alerts)")}
-    if "mitre" not in columns:
-        conn.execute("ALTER TABLE alerts ADD COLUMN mitre TEXT")
-    if "enrichment" not in columns:
-        conn.execute("ALTER TABLE alerts ADD COLUMN enrichment TEXT")
-    if "tactic" not in columns:
-        conn.execute("ALTER TABLE alerts ADD COLUMN tactic TEXT")
-    if "entities" not in columns:
-        conn.execute("ALTER TABLE alerts ADD COLUMN entities TEXT")
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS incident_reports (
-               incident_id INTEGER PRIMARY KEY,
-               ts REAL NOT NULL,
-               backend TEXT NOT NULL,
-               model TEXT NOT NULL,
-               mode TEXT NOT NULL,
-               source TEXT NOT NULL,
-               report TEXT NOT NULL
-           )"""
-    )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS incident_state (incident_id INTEGER PRIMARY KEY, status TEXT NOT NULL, updated REAL NOT NULL)"
-    )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS enrich_cache (key TEXT PRIMARY KEY, ts REAL NOT NULL, value TEXT NOT NULL)"
-    )
-    conn.execute("CREATE TABLE IF NOT EXISTS enrich_calls (service TEXT NOT NULL, ts REAL NOT NULL)")
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS events (
-               id INTEGER PRIMARY KEY AUTOINCREMENT,
-               ts REAL NOT NULL,
-               type TEXT NOT NULL,
-               host TEXT NOT NULL,
-               data TEXT NOT NULL
-           )"""
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_events_ts ON events (ts)")
-    event_cols = {row["name"] for row in conn.execute("PRAGMA table_info(events)")}
-    if "event_id" not in event_cols:
-        conn.execute("ALTER TABLE events ADD COLUMN event_id TEXT")
-    if "agent_id" not in event_cols:
-        conn.execute("ALTER TABLE events ADD COLUMN agent_id TEXT")
-    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_id ON events (event_id) WHERE event_id IS NOT NULL")
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS agents (
-               agent_id TEXT PRIMARY KEY,
-               name TEXT NOT NULL,
-               host TEXT NOT NULL,
-               scopes TEXT NOT NULL,
-               token_hash TEXT NOT NULL UNIQUE,
-               created REAL NOT NULL,
-               last_seen REAL,
-               revoked INTEGER NOT NULL DEFAULT 0
-           )"""
-    )
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS response_actions (
-               id INTEGER PRIMARY KEY AUTOINCREMENT,
-               ts REAL NOT NULL,
-               action TEXT NOT NULL,
-               target TEXT NOT NULL,
-               detail TEXT NOT NULL,
-               status TEXT NOT NULL DEFAULT 'active'
-           )"""
-    )
-    return conn
+def database_url() -> URL:
+    configured = os.getenv("FLUXO_DB_URL", "").strip()
+    if configured:
+        return URL.create("sqlite", database=configured[len("sqlite:///"):]) if configured.startswith("sqlite:///") else _parse(configured)
+    return URL.create("sqlite", database=str(db_path()))
 
 
+def _parse(url: str) -> URL:
+    from sqlalchemy.engine import make_url
+
+    return make_url(url)
+
+
+def _upgrade_legacy_sqlite(engine: Engine) -> None:
+    """Databases made by earlier versions may lack newer (nullable) columns: add them in place."""
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table in t.metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+            have = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name not in have and column.nullable:
+                    ddl = column.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl}'))
+            for index in table.indexes:  # for example the unique event id index that de-duplication relies on
+                index.create(conn, checkfirst=True)
+
+
+def ensure_schema(engine: Engine) -> None:
+    mode = os.getenv("FLUXO_SCHEMA_MODE", "migrate" if engine.dialect.name == "postgresql" else "create_all")
+    if mode == "migrate":
+        from core.store.migrate import upgrade
+
+        upgrade(engine)
+        return
+    if engine.dialect.name == "sqlite":
+        _upgrade_legacy_sqlite(engine)
+    t.metadata.create_all(engine)
+
+
+def get_engine() -> Engine:
+    url = database_url()
+    key = url.render_as_string(hide_password=False)
+    with _lock:
+        engine = _engines.get(key)
+        if engine is None:
+            if url.get_backend_name() == "sqlite":
+                if url.database and url.database != ":memory:":
+                    Path(url.database).parent.mkdir(parents=True, exist_ok=True)
+                engine = create_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
+            else:
+                engine = create_engine(url, pool_size=5, max_overflow=10, pool_pre_ping=True)
+            ensure_schema(engine)
+            _engines[key] = engine
+        return engine
+
+
+def dispose_engines() -> None:
+    """Close every pooled connection (used by tests and on shutdown)."""
+    with _lock:
+        for engine in _engines.values():
+            engine.dispose()
+        _engines.clear()
+
+
+def backend_name() -> str:
+    return get_engine().dialect.name
+
+
+def _insert(table):
+    """An INSERT that supports ON CONFLICT for whichever database is in use."""
+    return (postgresql.insert if backend_name() == "postgresql" else sqlite.insert)(table)
+
+
+# ----------------------------------------------------------------------- alerts
 def add_alert(
     severity: str,
     rule: str,
@@ -109,164 +119,172 @@ def add_alert(
     tactic: str | None = None,
     entities: list | None = None,
 ) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "INSERT INTO alerts (ts, severity, rule, host, summary, mitre, enrichment, tactic, entities) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                ts if ts is not None else time.time(),
-                severity,
-                rule,
-                host,
-                summary,
-                mitre,
-                json.dumps(enrichment) if enrichment else None,
-                tactic,
-                json.dumps(entities) if entities else None,
-            ),
-        )
+    with get_engine().begin() as conn:
+        conn.execute(t.alerts.insert().values(
+            ts=ts if ts is not None else time.time(), severity=severity, rule=rule, host=host, summary=summary,
+            mitre=mitre, enrichment=json.dumps(enrichment) if enrichment else None,
+            tactic=tactic, entities=json.dumps(entities) if entities else None,
+        ))
 
 
-def get_alerts(limit: int = 50) -> list[sqlite3.Row]:
-    with closing(connect()) as conn:
-        return conn.execute(
-            "SELECT id, ts, severity, rule, host, summary, mitre, enrichment, tactic, entities FROM alerts ORDER BY ts DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
+_ALERT_COLUMNS = [t.alerts.c.id, t.alerts.c.ts, t.alerts.c.severity, t.alerts.c.rule, t.alerts.c.host,
+                  t.alerts.c.summary, t.alerts.c.mitre, t.alerts.c.enrichment, t.alerts.c.tactic, t.alerts.c.entities]
 
 
-def add_events(events: list[dict]) -> None:
-    rows = [(e["ts"], e["type"], e["host"], json.dumps(e["data"], default=str)) for e in events]
-    if not rows:
-        return
-    with closing(connect()) as conn, conn:
-        conn.executemany("INSERT INTO events (ts, type, host, data) VALUES (?, ?, ?, ?)", rows)
+def get_alerts(limit: int = 50) -> list:
+    with get_engine().connect() as conn:
+        return conn.execute(select(*_ALERT_COLUMNS).order_by(t.alerts.c.ts.desc(), t.alerts.c.id.desc()).limit(limit)).mappings().all()
 
 
-def prune_events(days: int = 7) -> None:
-    cutoff = time.time() - days * 86400
-    with closing(connect()) as conn, conn:
-        conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,))
-
-
-# ---------------------------------------------------------------- response journal
-def add_action(action: str, target: str, detail: dict | None = None) -> int:
-    with closing(connect()) as conn, conn:
-        cur = conn.execute(
-            "INSERT INTO response_actions (ts, action, target, detail) VALUES (?, ?, ?, ?)",
-            (time.time(), action, target, json.dumps(detail or {}, default=str)),
-        )
-        return int(cur.lastrowid)
-
-
-def get_actions(limit: int = 20) -> list[sqlite3.Row]:
-    with closing(connect()) as conn:
-        return conn.execute(
-            "SELECT id, ts, action, target, detail, status FROM response_actions ORDER BY id DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-
-
-def get_action(action_id: int):
-    with closing(connect()) as conn:
-        return conn.execute(
-            "SELECT id, ts, action, target, detail, status FROM response_actions WHERE id = ?",
-            (action_id,),
-        ).fetchone()
-
-
-def set_action_status(action_id: int, status: str) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute("UPDATE response_actions SET status = ? WHERE id = ?", (status, action_id))
-
-
-def mark_undone(action: str, target: str) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "UPDATE response_actions SET status = 'undone' WHERE action = ? AND target = ? AND status = 'active'",
-            (action, target),
-        )
-
-
-def alerts_since(ts: float) -> list[sqlite3.Row]:
+def alerts_since(ts: float) -> list:
     """Alerts newer than `ts`, oldest first (input for incident building)."""
-    with closing(connect()) as conn:
-        return conn.execute(
-            "SELECT id, ts, severity, rule, host, summary, mitre, enrichment, tactic, entities "
-            "FROM alerts WHERE ts >= ? ORDER BY ts ASC, id ASC",
-            (ts,),
-        ).fetchall()
+    with get_engine().connect() as conn:
+        return conn.execute(select(*_ALERT_COLUMNS).where(t.alerts.c.ts >= ts).order_by(t.alerts.c.ts, t.alerts.c.id)).mappings().all()
 
 
-# ---------------------------------------------------------------- incident state
-def get_incident_states() -> dict[int, str]:
-    with closing(connect()) as conn:
-        return {r["incident_id"]: r["status"] for r in conn.execute("SELECT incident_id, status FROM incident_state")}
+# ----------------------------------------------------------------------- events
+def add_events(events: list[dict]) -> None:
+    rows = [{"ts": e["ts"], "type": e["type"], "host": e["host"], "data": json.dumps(e["data"], default=str)} for e in events]
+    if rows:
+        with get_engine().begin() as conn:
+            conn.execute(t.events.insert(), rows)
 
 
-def set_incident_state(incident_id: int, status: str) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO incident_state (incident_id, status, updated) VALUES (?, ?, ?)",
-            (incident_id, status, time.time()),
-        )
-
-
-# ------------------------------------------------------------------ AI reports
-def save_report(incident_id: int, result: dict, backend: str = "", model: str = "") -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO incident_reports (incident_id, ts, backend, model, mode, source, report) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (incident_id, time.time(), backend, model, result.get("mode", ""), result.get("source", ""), json.dumps(result, default=str)),
-        )
-
-
-def get_report(incident_id: int) -> dict | None:
-    with closing(connect()) as conn:
-        row = conn.execute("SELECT report FROM incident_reports WHERE incident_id = ?", (incident_id,)).fetchone()
-    return json.loads(row["report"]) if row else None
-
-
-# ------------------------------------------------------------- server: events and agents
 def add_events_deduped(events: list[dict], agent_id: str | None = None) -> list[dict]:
-    """Insert events that carry an `event_id`; return only the ones that were NEW (duplicates are ignored)."""
+    """Insert events carrying an `event_id`; return only the ones that were NEW (duplicates are ignored)."""
+    if not events:
+        return []
+    rows = [{"ts": e["ts"], "type": e["type"], "host": e["host"], "data": json.dumps(e["data"], default=str),
+             "event_id": e.get("event_id"), "agent_id": agent_id} for e in events]
+    with get_engine().begin() as conn:
+        stmt = _insert(t.events).on_conflict_do_nothing().returning(t.events.c.event_id)
+        inserted = set(conn.execute(stmt, rows).scalars().all())
+    seen_in_batch: set = set()
     fresh = []
-    with closing(connect()) as conn, conn:
-        for e in events:
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO events (ts, type, host, data, event_id, agent_id) VALUES (?, ?, ?, ?, ?, ?)",
-                (e["ts"], e["type"], e["host"], json.dumps(e["data"], default=str), e.get("event_id"), agent_id),
-            )
-            if cur.rowcount:
-                fresh.append(e)
+    for e in events:
+        eid = e.get("event_id")
+        if eid is None:
+            fresh.append(e)
+        elif eid in inserted and eid not in seen_in_batch:
+            seen_in_batch.add(eid)
+            fresh.append(e)
     return fresh
 
 
+def prune_events(days: int = 7) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(delete(t.events).where(t.events.c.ts < time.time() - days * 86400))
+
+
+# ------------------------------------------------------------- response journal
+def add_action(action: str, target: str, detail: dict | None = None) -> int:
+    with get_engine().begin() as conn:
+        result = conn.execute(t.response_actions.insert().values(
+            ts=time.time(), action=action, target=target, detail=json.dumps(detail or {}, default=str),
+        ).returning(t.response_actions.c.id))
+        return int(result.scalar_one())
+
+
+def get_actions(limit: int = 20) -> list:
+    with get_engine().connect() as conn:
+        return conn.execute(select(t.response_actions).order_by(t.response_actions.c.id.desc()).limit(limit)).mappings().all()
+
+
+def get_action(action_id: int):
+    with get_engine().connect() as conn:
+        return conn.execute(select(t.response_actions).where(t.response_actions.c.id == action_id)).mappings().first()
+
+
+def set_action_status(action_id: int, status: str) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(update(t.response_actions).where(t.response_actions.c.id == action_id).values(status=status))
+
+
+def mark_undone(action: str, target: str) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(update(t.response_actions).where(
+            t.response_actions.c.action == action, t.response_actions.c.target == target, t.response_actions.c.status == "active",
+        ).values(status="undone"))
+
+
+# --------------------------------------------------------------- incident state
+def get_incident_states() -> dict[int, str]:
+    with get_engine().connect() as conn:
+        return {r["incident_id"]: r["status"] for r in conn.execute(select(t.incident_state)).mappings()}
+
+
+def set_incident_state(incident_id: int, status: str) -> None:
+    values = {"incident_id": incident_id, "status": status, "updated": time.time()}
+    with get_engine().begin() as conn:
+        stmt = _insert(t.incident_state)
+        conn.execute(stmt.on_conflict_do_update(index_elements=["incident_id"], set_={"status": status, "updated": values["updated"]}), values)
+
+
+# --------------------------------------------------------------------- AI reports
+def save_report(incident_id: int, result: dict, backend: str = "", model: str = "") -> None:
+    values = {"incident_id": incident_id, "ts": time.time(), "backend": backend, "model": model,
+              "mode": result.get("mode", ""), "source": result.get("source", ""), "report": json.dumps(result, default=str)}
+    with get_engine().begin() as conn:
+        stmt = _insert(t.incident_reports)
+        update_cols = {k: v for k, v in values.items() if k != "incident_id"}
+        conn.execute(stmt.on_conflict_do_update(index_elements=["incident_id"], set_=update_cols), values)
+
+
+def get_report(incident_id: int) -> dict | None:
+    with get_engine().connect() as conn:
+        row = conn.execute(select(t.incident_reports.c.report).where(t.incident_reports.c.incident_id == incident_id)).first()
+    return json.loads(row[0]) if row else None
+
+
+# ------------------------------------------------------------------ agents (server)
 def create_agent(agent_id: str, name: str, host: str, scopes: str, token_hash: str) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "INSERT INTO agents (agent_id, name, host, scopes, token_hash, created) VALUES (?, ?, ?, ?, ?, ?)",
-            (agent_id, name, host, scopes, token_hash, time.time()),
-        )
+    with get_engine().begin() as conn:
+        conn.execute(t.agents.insert().values(agent_id=agent_id, name=name, host=host, scopes=scopes,
+                                              token_hash=token_hash, created=time.time()))
 
 
 def find_agent_by_token_hash(token_hash: str):
-    with closing(connect()) as conn:
-        return conn.execute("SELECT * FROM agents WHERE token_hash = ?", (token_hash,)).fetchone()
+    with get_engine().connect() as conn:
+        return conn.execute(select(t.agents).where(t.agents.c.token_hash == token_hash)).mappings().first()
 
 
 def touch_agent(agent_id: str) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute("UPDATE agents SET last_seen = ? WHERE agent_id = ?", (time.time(), agent_id))
+    with get_engine().begin() as conn:
+        conn.execute(update(t.agents).where(t.agents.c.agent_id == agent_id).values(last_seen=time.time()))
 
 
-def list_agents() -> list[sqlite3.Row]:
-    with closing(connect()) as conn:
-        return conn.execute(
-            "SELECT agent_id, name, host, scopes, created, last_seen, revoked FROM agents ORDER BY created"
-        ).fetchall()
+def list_agents() -> list:
+    with get_engine().connect() as conn:
+        return conn.execute(select(t.agents.c.agent_id, t.agents.c.name, t.agents.c.host, t.agents.c.scopes,
+                                   t.agents.c.created, t.agents.c.last_seen, t.agents.c.revoked).order_by(t.agents.c.created)).mappings().all()
 
 
 def revoke_agent(agent_id: str) -> bool:
-    with closing(connect()) as conn, conn:
-        return conn.execute("UPDATE agents SET revoked = 1 WHERE agent_id = ?", (agent_id,)).rowcount > 0
+    with get_engine().begin() as conn:
+        return conn.execute(update(t.agents).where(t.agents.c.agent_id == agent_id).values(revoked=1)).rowcount > 0
+
+
+# -------------------------------------------------------- enrichment cache and call log
+def cache_get(key: str):
+    with get_engine().connect() as conn:
+        return conn.execute(select(t.enrich_cache.c.ts, t.enrich_cache.c.value).where(t.enrich_cache.c.key == key)).mappings().first()
+
+
+def cache_put(key: str, value) -> None:
+    values = {"key": key, "ts": time.time(), "value": json.dumps(value)}
+    with get_engine().begin() as conn:
+        stmt = _insert(t.enrich_cache)
+        conn.execute(stmt.on_conflict_do_update(index_elements=["key"], set_={"ts": values["ts"], "value": values["value"]}), values)
+
+
+def call_record(service: str) -> None:
+    now = time.time()
+    with get_engine().begin() as conn:
+        conn.execute(t.enrich_calls.insert().values(service=service, ts=now))
+        conn.execute(delete(t.enrich_calls).where(t.enrich_calls.c.ts < now - 2 * 86400))
+
+
+def calls_count_since(service: str, since: float) -> int:
+    with get_engine().connect() as conn:
+        return int(conn.execute(select(func.count()).select_from(t.enrich_calls).where(
+            t.enrich_calls.c.service == service, t.enrich_calls.c.ts >= since)).scalar_one())

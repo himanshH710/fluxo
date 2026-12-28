@@ -11,7 +11,8 @@ How Fluxo grows from one machine into a small client-server platform without rew
 | Agent transport: spool, batching, backoff, TLS rules | built, tested |
 | Token administration (local CLI), revocation, audit log | built, tested |
 | Same detection pipeline for local and server mode | built; parity test over all 36 scenarios |
-| PostgreSQL storage, migrations | planned (next part) |
+| Storage on SQLite or PostgreSQL with versioned migrations | built; the whole test suite passes on both |
+| Ingest throughput measurement | built (`scripts/benchmark_ingest.py`) |
 | Docker Compose, TLS reverse proxy | planned (next part) |
 | Dashboard, Sigma import, more log sources | planned (months 2 to 5) |
 
@@ -139,9 +140,15 @@ Each rejected event is reported with its index and a reason, and submitted value
 
 `events` gains `event_id` (unique when present) and `agent_id`. A new `agents` table holds id, name, bound host, scopes, token hash, creation and last-seen times, and a revoked flag. Existing local databases are upgraded in place the first time they are opened.
 
-## Planned: PostgreSQL
+## Storage
 
-The storage code is currently a set of functions over SQLite. The next part introduces a small repository interface (add events, add alerts, query alerts since a time, agents, incident state), keeps the SQLite implementation, adds a PostgreSQL one, and runs the same tests against both. Migrations will be versioned (Alembic). Continuous integration will start a PostgreSQL service container. Docker Compose will then run the server and database together behind a TLS reverse proxy.
+All storage goes through `core/store/db.py`, a set of functions that the rest of Fluxo already used. It is now implemented on SQLAlchemy over one schema definition (`core/store/schema.py`), so the same code runs on SQLite (the default, one local file) and PostgreSQL (set `FLUXO_DB_URL`). Nothing outside the storage module changed.
+
+- **Migrations.** PostgreSQL databases are built by Alembic migrations (`migrations/`), applied automatically on start or with `python -m core.store.migrate upgrade`. A test applies the migrations to an empty database and asserts they match the schema in the code exactly; another applies and reverses them.
+- **Old SQLite files** from earlier versions are upgraded in place (missing columns and indexes are added) and keep their data.
+- **De-duplication** relies on a unique index on `event_id`, so it stays correct when several requests race. A test sends the same 60 events from six threads at once and expects each to be stored exactly once.
+- **Testing on both databases.** The full suite runs on SQLite by default. With `FLUXO_TEST_PG_URL` set it runs against PostgreSQL, each test in its own empty schema. Continuous integration runs both. Tests also never touch the real `data/fluxo.db`.
+- **Throughput.** `python scripts/benchmark_ingest.py` posts events to the in-process server and reports events per second and batch latency. Results depend on the machine; run it on yours before quoting a number.
 
 ## Scaling path (not built)
 
@@ -161,6 +168,7 @@ Partition work by host so detection can run in several workers; move detection s
 - [x] Agent transport with spool, backoff and TLS rules
 - [x] Local and server pipelines proven equivalent on all scenarios
 - [x] End-to-end run over real HTTP between separate processes
-- [ ] Repository interface and PostgreSQL implementation, migrations
-- [ ] Docker Compose (server, database, TLS proxy) and CI with a PostgreSQL service
-- [ ] Throughput measurement: events per second sustained, with the number published
+- [x] Storage on SQLite and PostgreSQL behind one interface, with versioned migrations
+- [x] Whole test suite passing on both databases; CI runs both
+- [x] Throughput benchmark script (run it on your machine and record the result)
+- [ ] Docker Compose (server, database, TLS proxy)

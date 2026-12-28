@@ -6,41 +6,27 @@ Both the agent and the chat assistant use these tables, so the rate limits
 
 import json
 import time
-from contextlib import closing
 
-from core.store.db import connect
+from core.store import db
 
 
 def get(key: str, ttl_seconds: float):
-    with closing(connect()) as conn:
-        row = conn.execute("SELECT ts, value FROM enrich_cache WHERE key = ?", (key,)).fetchone()
+    row = db.cache_get(key)
     if row and time.time() - row["ts"] <= ttl_seconds:
         return json.loads(row["value"])
     return None
 
 
 def put(key: str, value) -> None:
-    with closing(connect()) as conn, conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO enrich_cache (key, ts, value) VALUES (?, ?, ?)",
-            (key, time.time(), json.dumps(value)),
-        )
+    db.cache_put(key, value)
 
 
 def record_call(service: str) -> None:
-    now = time.time()
-    with closing(connect()) as conn, conn:
-        conn.execute("INSERT INTO enrich_calls (service, ts) VALUES (?, ?)", (service, now))
-        conn.execute("DELETE FROM enrich_calls WHERE ts < ?", (now - 2 * 86400,))
+    db.call_record(service)
 
 
 def calls_since(service: str, seconds: float) -> int:
-    with closing(connect()) as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM enrich_calls WHERE service = ? AND ts >= ?",
-            (service, time.time() - seconds),
-        ).fetchone()
-    return int(row["n"])
+    return db.calls_count_since(service, time.time() - seconds)
 
 
 def seconds_since_utc_midnight() -> int:

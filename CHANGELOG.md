@@ -13,3 +13,4 @@ Milestones in the order they were built (December 2026).
 - **0.9** AI incident analyst with output validation and a rule-based baseline.
 - **0.10** Documentation: architecture, threat model, decisions, evaluation, demo and interview guides; CI and a secrets check.
 - **0.11** Platform foundation: ECS-aligned normalized event schema, authenticated ingest and query API, agent transport with spool and backoff, token administration, local and server pipelines proven equivalent.
+- **0.12** Storage rebuilt on SQLAlchemy: one schema for SQLite and PostgreSQL, Alembic migrations, in-place upgrade of old SQLite files, whole test suite on both databases, tests isolated from the real database, ingest benchmark.

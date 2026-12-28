@@ -12,6 +12,7 @@ from policy.audit import AuditLog
 from server import auth
 from server.app import ServerConfig, create_app
 from tests.attack_sim.scenarios import HOST, SCENARIOS, T0
+from tests.conftest import wipe_database
 
 HOST_NAME = "PC-LAB"
 
@@ -107,7 +108,9 @@ def test_tokens_are_stored_only_as_hashes(env):
     _, _, token = agent()
     assert token.startswith("fx_") and len(token) > 40
     row = db.find_agent_by_token_hash(auth.hash_token(token))
-    assert row["token_hash"] != token and token not in (env / "server.db").read_bytes().decode("latin-1")
+    assert row["token_hash"] != token
+    if db.backend_name() == "sqlite":  # also look at the raw file: the token itself must not be anywhere in it
+        assert token not in (env / "server.db").read_bytes().decode("latin-1")
 
 
 def test_api_rate_limit_applies_per_agent_with_a_retry_hint(env):
@@ -206,7 +209,7 @@ def test_the_server_raises_exactly_the_same_alerts_as_the_local_pipeline_for_eve
     for index, scenario in enumerate(SCENARIOS):
         if not scenario.events:
             continue
-        monkeypatch.setenv("FLUXO_DB", str(env / f"parity{index}.db"))
+        wipe_database()  # every scenario starts from an empty store
         horizon = max(e["ts"] for e in scenario.events) + 10
         client, _ = build(env, now=lambda h=horizon: h, audit_path=env / f"a{index}.jsonl")
         _, headers, _ = agent()
