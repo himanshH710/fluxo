@@ -29,7 +29,7 @@ GENERIC_PROCESSES = {
     "python.exe", "pythonw.exe", "svchost.exe", "cmd.exe", "powershell.exe", "explorer.exe", "chrome.exe",
     "msedge.exe", "firefox.exe", "code.exe", "node.exe", "system", "services.exe",
 }
-HOST_GAP_SECONDS = int(os.getenv("FLUXO_INCIDENT_GAP_SECONDS", "300"))
+HOST_GAP_SECONDS = int(os.getenv("FLUXO_INCIDENT_GAP_SECONDS", "120"))
 ENTITY_WINDOW_SECONDS = 24 * 3600
 PRIORITIES = [(80, "P1"), (55, "P2"), (30, "P3"), (0, "P4")]
 

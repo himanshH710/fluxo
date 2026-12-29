@@ -142,6 +142,17 @@ def alerts_since(ts: float) -> list:
         return conn.execute(select(*_ALERT_COLUMNS).where(t.alerts.c.ts >= ts).order_by(t.alerts.c.ts, t.alerts.c.id)).mappings().all()
 
 
+def alerts_per_hour(hours: int = 24) -> dict:
+    """Average number of alerts per hour over the last `hours` hours.
+
+    Returns {"alerts": total_count, "hours": hours, "per_hour": average}.
+    Used to measure the real-world false-positive rate on a day of normal use.
+    """
+    now = time.time()
+    rows = alerts_since(now - hours * 3600)
+    return {"alerts": len(rows), "hours": hours, "per_hour": len(rows) / hours}
+
+
 # ----------------------------------------------------------------------- events
 def add_events(events: list[dict]) -> None:
     rows = [{"ts": e["ts"], "type": e["type"], "host": e["host"], "data": json.dumps(e["data"], default=str)} for e in events]

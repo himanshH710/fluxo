@@ -1,0 +1,55 @@
+version: "3.8"
+
+# Before first run, generate self-signed TLS certs for the proxy:
+#   openssl req -x509 -newkey rsa:2048 -keyout nginx/tls.key -out nginx/tls.crt -days 365 -nodes -subj "/CN=localhost"
+# (tls.key and tls.crt are gitignored; generate them locally.)
+
+services:
+  # ---------------------------------------------------------------- database
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: fluxo
+      POSTGRES_PASSWORD: fluxo
+      POSTGRES_DB: fluxo
+    volumes:
+      - fluxo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxo -d fluxo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5433:5432"
+
+  # ---------------------------------------------------------------- server
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLUXO_DB_URL: postgresql+psycopg://fluxo:fluxo@db:5432/fluxo
+      FLUXO_SCHEMA_MODE: migrate
+      FLUXO_SERVER_AUDIT: /app/logs/server_audit.jsonl
+      FLUXO_SERVER_ENRICH: "0"
+    ports:
+      - "8000:8000"
+    volumes:
+      - fluxo-logs:/app/logs
+
+  # ---------------------------------------------------------------- TLS proxy
+  proxy:
+    image: nginx:alpine
+    depends_on:
+      - server
+    ports:
+      - "8443:443"
+    volumes:
+      - ./nginx/tls.crt:/etc/nginx/tls.crt:ro
+      - ./nginx/tls.key:/etc/nginx/tls.key:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  fluxo-db-data:
+  fluxo-logs:

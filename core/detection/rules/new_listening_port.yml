@@ -9,6 +9,11 @@ where:
   - field: exposed
     op: equals
     value: true
+  - field: process
+    op: not_contains_any
+    value:
+      - svchost.exe
+      - system
 group_by: port
 cooldown_seconds: 600
 summary: "{process} is now listening on {address}:{port}"

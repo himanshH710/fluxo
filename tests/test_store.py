@@ -83,6 +83,16 @@ def test_call_log_counts_by_service_and_window():
     assert db.calls_count_since("virustotal", time.time() + 60) == 0
 
 
+def test_alerts_per_hour_counts_recent_alerts():
+    now = time.time()
+    db.add_alert("low", "RULE", "pc", "s", ts=now - 1800)
+    db.add_alert("low", "RULE", "pc", "s", ts=now - 3600)
+    db.add_alert("low", "RULE", "pc", "s", ts=now - 90000)  # outside 24h window
+    result = db.alerts_per_hour(hours=24)
+    assert result["alerts"] == 2 and result["hours"] == 24
+    assert abs(result["per_hour"] - 2 / 24) < 0.001
+
+
 def test_prune_removes_only_old_events():
     db.add_events([event(0, ts=time.time() - 10 * 86400), event(1, ts=time.time() - 60)])
     db.prune_events(days=7)

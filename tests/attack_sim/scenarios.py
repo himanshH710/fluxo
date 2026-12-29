@@ -173,4 +173,11 @@ SCENARIOS = [
     Scenario("B15", "Zoom adds a startup entry under AppData\\Roaming", "benign",
              [startup(0, r"HKCU\Run", "Zoom", r"C:\Users\student\AppData\Roaming\Zoom\bin\Zoom.exe")],
              enrichment=[VT_CLEAN], known_fp="some per-user applications install under AppData\\Roaming"),
+    Scenario("B16", "svchost.exe listening on a high port (normal Windows service)", "benign",
+             [listen(0, "0.0.0.0", 5040, "svchost.exe", True)]),
+    Scenario("B17", "System process listening on a virtual adapter", "benign",
+             [listen(0, "192.168.187.1", 139, "System", True)]),
+    Scenario("B18", "Microsoft Edge startup entry under AppData\\Roaming", "benign",
+             [startup(0, r"HKCU\Run", "MicrosoftEdgeAutoLaunch", r"C:\Users\student\AppData\Roaming\Microsoft\Edge\Application\msedge.exe")],
+             enrichment=[VT_CLEAN], known_fp="well-known browsers install startup entries under AppData\\Roaming"),
 ]

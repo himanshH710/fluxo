@@ -25,15 +25,15 @@ def baseline():
 # --------------------------------------------------------------- detection
 def test_scenarios_are_well_formed():
     ids = [s.id for s in SCENARIOS]
-    assert len(ids) == len(set(ids)) and len(SCENARIOS) == 36
+    assert len(ids) == len(set(ids)) and len(SCENARIOS) == 39
     assert all(s.kind in ("attack", "benign") for s in SCENARIOS)
     assert all(s.expected for s in SCENARIOS if s.kind == "attack") and not any(s.expected for s in SCENARIOS if s.kind == "benign")
 
 
 def test_pinned_detection_results(tuned, baseline):
     t, b = tuned["metrics"], baseline["metrics"]
-    assert (t["tp"], t["fn"], t["fp"], t["tn"]) == (16, 5, 5, 10)
-    assert (b["tp"], b["fn"], b["fp"], b["tn"]) == (12, 9, 6, 9)
+    assert (t["tp"], t["fn"], t["fp"], t["tn"]) == (16, 5, 6, 12)
+    assert (b["tp"], b["fn"], b["fp"], b["tn"]) == (12, 9, 8, 10)
     assert t["recall"] > b["recall"] and t["fpr"] < b["fpr"]
 
 
@@ -48,7 +48,7 @@ def test_every_miss_and_false_alarm_is_documented(tuned):
 
 def test_tuning_changed_exactly_the_intended_scenarios(tuned, baseline):
     changed = {r["id"] for r, b in zip(tuned["rows"], baseline["rows"]) if r["outcome"] != b["outcome"]}
-    assert changed == {"A09", "A14", "A17", "A18", "A19", "A20", "B07", "B08", "B09", "B14", "B15"}
+    assert changed == {"A09", "A14", "A17", "A18", "A19", "A20", "B07", "B08", "B09", "B14", "B15", "B16", "B17", "B18"}
 
 
 def test_engine_benchmark_is_fast_enough():
