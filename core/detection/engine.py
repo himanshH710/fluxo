@@ -27,6 +27,7 @@ ENTITY_FIELDS = {
     "file_modified": [("folder", "root")],
     "file_deleted": [("folder", "root")],
     "usb_device_new": [("device", "mountpoint")],
+    "suricata_alert": [("ip", "src_ip")],
 }
 NO_VALUE = {"", "-", "::1", "127.0.0.1", "0.0.0.0", "::", "?"}
 

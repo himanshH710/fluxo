@@ -1,0 +1,34 @@
+id: SURICATA_POLICY
+title: Suricata network alert (informational)
+severity: low
+type: match
+event_types: [suricata_alert]
+where:
+  - field: signature
+    op: not_contains_any
+    value:
+      - TROJAN
+      - trojan
+      - MALWARE
+      - malware
+      - RBOT
+      - botnet
+      - CnC
+      - beacon
+      - C2
+      - c2
+      - beaconing
+      - callback
+      - checkin
+      - check-in
+      - SCAN
+      - scan
+      - PROBE
+      - probe
+      - ENUMERATION
+      - enumeration
+      - NMAP
+      - nmap
+group_by: src_ip
+cooldown_seconds: 600
+summary: "Suricata alert: {signature} from {src_ip} to {dst_ip}:{dst_port}"

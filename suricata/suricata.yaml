@@ -1,0 +1,36 @@
+# Suricata configuration for Fluxo multi-source lab.
+# Reads traffic from eth0 and writes EVE JSON alerts to /var/log/suricata/eve.json.
+
+default-log-dir: /var/log/suricata/
+
+default-log-prefix: "eve"
+
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      append: yes
+      types:
+        - alert:
+            metadata: included
+            packet-meta: included
+
+af-packet:
+  - interface: eth0
+    threads: 1
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    ring-size: 20000
+    block-size: 4096
+    rollover: no
+
+# Default rule set: community rules (Emerging Threats Open).
+# Place .rules files in /etc/suricata/rules/ and list them below.
+rule-files:
+  - suricata.rules
+
+# If no rules are available, Suricata still runs but generates no alerts.
+# To test, add rules to /etc/suricata/rules/suricata.rules.

@@ -167,6 +167,10 @@ The benign scenarios are deliberately hard (installers, updaters, developer tool
 | NEW_STARTUP_ENTRY | low | T1547.001 | any other new startup entry (informational) |
 | NEW_REMOVABLE_DRIVE | low | T1091 | a USB or other removable drive appears |
 | OUTBOUND_VOLUME_SPIKE | medium | T1048 | far more data than normal is sent out |
+| SURICATA_TROJAN | high | T1204 | Suricata detected a trojan or malware callback |
+| SURICATA_C2 | high | T1071 | Suricata detected command-and-control communication |
+| SURICATA_SCANNING | medium | T1046 | Suricata detected network scanning or reconnaissance |
+| SURICATA_POLICY | low | - | Suricata network alert (informational) |
 
 ## Project layout
 

@@ -1,0 +1,22 @@
+id: SURICATA_TROJAN
+title: Suricata detected a trojan or malware callback
+severity: high
+mitre: T1204
+tactic: execution
+type: match
+event_types: [suricata_alert]
+where:
+  - field: signature
+    op: contains_any
+    value:
+      - TROJAN
+      - trojan
+      - MALWARE
+      - malware
+      - RBOT
+      - botnet
+      - CnC
+      - beacon
+group_by: src_ip
+cooldown_seconds: 600
+summary: "Suricata alert: {signature} from {src_ip} to {dst_ip}:{dst_port}"

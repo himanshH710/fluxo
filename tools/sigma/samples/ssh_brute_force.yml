@@ -1,0 +1,18 @@
+title: SSH Brute Force Attempt
+id: b2c3d4e5-6f7a-8b9c-0d1e-2f3a4b5c6d7e
+status: experimental
+description: Detects multiple failed SSH login attempts from a single source
+author: Fluxo Security Lab
+date: 2026-12-30
+logsource:
+  category: authentication
+  product: linux
+detection:
+  selection:
+    Source|ip: '0.0.0.0/0'
+    Destination|ip: '0.0.0.0/0'
+  condition: selection
+level: medium
+tags:
+  - attack.credential-access
+  - attack.t1110

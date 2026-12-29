@@ -122,6 +122,10 @@ Set in `.env` (never committed):
 | NEW_STARTUP_ENTRY | low | persistence |
 | NEW_REMOVABLE_DRIVE | low | initial-access |
 | OUTBOUND_VOLUME_SPIKE | medium | exfiltration |
+| SURICATA_TROJAN | high | execution |
+| SURICATA_C2 | high | command-and-control |
+| SURICATA_SCANNING | medium | initial-access |
+| SURICATA_POLICY | low | none (informational) |
 
 ## Tools
 

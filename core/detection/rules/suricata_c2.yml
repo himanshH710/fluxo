@@ -1,0 +1,24 @@
+id: SURICATA_C2
+title: Suricata detected command-and-control communication
+severity: high
+mitre: T1071
+tactic: command-and-control
+type: match
+event_types: [suricata_alert]
+where:
+  - field: signature
+    op: contains_any
+    value:
+      - C2
+      - c2
+      - beacon
+      - beaconing
+      - callback
+      - checkin
+      - check-in
+      - remote_access
+      - reverse_shell
+      - reverseshell
+group_by: dst_ip
+cooldown_seconds: 600
+summary: "Suricata C2 alert: {signature} from {src_ip} to {dst_ip}:{dst_port}"

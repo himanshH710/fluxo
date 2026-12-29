@@ -11,9 +11,11 @@ import time
 from pathlib import Path
 
 from agent.collectors.auth_logs import FailedLogonCollector
+from agent.collectors.linux_auth import LinuxAuthLogCollector
 from agent.collectors.network import ListenPortCollector
 from agent.collectors.processes import ProcessCollector
 from agent.collectors.startup import StartupEntryCollector
+from agent.collectors.suricata import SuricataCollector
 from agent.collectors.traffic import OutboundVolumeCollector
 from agent.collectors.usb import UsbCollector
 from agent.fim import FileWatcher
@@ -50,15 +52,20 @@ def announce_incidents(seen: dict) -> list[str]:
     return lines
 
 
-def build_collectors(host: str, watch: str, auth_logs: bool = False) -> list:
+def build_collectors(host: str, watch: str, auth_logs: bool = False, suricata: bool = False) -> list:
     collectors = [
         ProcessCollector(host), ListenPortCollector(host), FileWatcher(watch, host),
         UsbCollector(host), OutboundVolumeCollector(host),
     ]
     if sys.platform == "win32":
         collectors.append(StartupEntryCollector(host))
-    if auth_logs:
-        collectors.append(FailedLogonCollector(host))
+        if auth_logs:
+            collectors.append(FailedLogonCollector(host))
+    else:
+        # Linux (including WSL2): use the auth-log collector for failed SSH logons.
+        collectors.append(LinuxAuthLogCollector(host))
+    if suricata:
+        collectors.append(SuricataCollector(host))
     return collectors
 
 
@@ -117,11 +124,12 @@ def main() -> int:
     parser.add_argument("--server", help="send events to a Fluxo server instead of detecting locally, e.g. http://127.0.0.1:8000")
     parser.add_argument("--token-file", help="file holding the agent token (or set FLUXO_AGENT_TOKEN)")
     parser.add_argument("--allow-insecure-http", action="store_true", help="allow plain HTTP to another machine (lab only)")
+    parser.add_argument("--suricata", action="store_true", help="also tail Suricata EVE JSON alerts (Linux only)")
     args = parser.parse_args()
     interval = max(1.0, args.interval)
 
     host = socket.gethostname()
-    collectors = build_collectors(host, args.watch, args.auth_logs)
+    collectors = build_collectors(host, args.watch, args.auth_logs, args.suricata)
     if args.server:
         return main_remote(args, host, collectors)
 
@@ -139,6 +147,8 @@ def main() -> int:
     else:
         missing = [k for k in ("ABUSEIPDB_API_KEY", "VIRUSTOTAL_API_KEY") if not os.getenv(k)]
         print("  enrichment   : on" + (f" (no key for: {', '.join(missing)})" if missing else ""))
+    if args.suricata:
+        print("  suricata     : on (tailing EVE JSON alerts)")
     announced: dict = {}
     run_cycle(collectors, engine, enricher)  # first cycle only records a baseline
     print("Baseline recorded. Watching... (Ctrl+C to stop)")

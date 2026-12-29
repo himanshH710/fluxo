@@ -1,0 +1,18 @@
+title: Suspicious PowerShell Execution
+id: 8a4b3c2d-1e2f-4a3b-9c8d-7e6f5d4c3b2a
+status: experimental
+description: Detects suspicious PowerShell execution with encoded commands
+author: Fluxo Security Lab
+date: 2026-12-30
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains: '-EncodedCommand'
+  condition: selection
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001

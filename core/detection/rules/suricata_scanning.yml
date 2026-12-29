@@ -1,0 +1,22 @@
+id: SURICATA_SCANNING
+title: Suricata detected network scanning or reconnaissance
+severity: medium
+mitre: T1046
+tactic: initial-access
+type: match
+event_types: [suricata_alert]
+where:
+  - field: signature
+    op: contains_any
+    value:
+      - SCAN
+      - scan
+      - PROBE
+      - probe
+      - ENUMERATION
+      - enumeration
+      - NMAP
+      - nmap
+group_by: src_ip
+cooldown_seconds: 600
+summary: "Suricata scanning alert: {signature} from {src_ip} to {dst_ip}:{dst_port}"

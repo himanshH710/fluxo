@@ -137,6 +137,7 @@ MAPPING = {
     "startup_entry_new": ("registry", "creation", None, {"location": "registry.path", "name": "registry.value", "target": "process.executable"}),
     "usb_device_new": ("host", "info", None, {}),
     "outbound_spike": ("network", "info", None, {}),
+    "suricata_alert": ("network", "alert", None, {"src_ip": "source.ip", "src_port": "source.port", "dst_ip": "destination.ip", "dst_port": "destination.port"}),
 }
 KNOWN_ACTIONS = set(MAPPING)
 _SECTION_MODELS = {"process": Process, "user": User, "file": FileInfo, "source": Endpoint, "destination": Endpoint, "registry": Registry}
