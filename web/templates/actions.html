@@ -5,33 +5,47 @@
 {% block content %}
 <h2>Response Actions</h2>
 
-<p class="note">Recent actions taken through Fluxo. Each entry shows what was done, when, and its current status.</p>
+<p class="note">Response actions taken through Fluxo. Each entry shows what was done, when, and its current status.</p>
 
 {% if actions %}
 <table class="actions">
-    <thead>
-        <tr>
-            <th>#</th>
-            <th>Status</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Tier</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for row in actions %}
-        <tr>
-            <td>#{{ row.id }}</td>
-            <td class="status {{ row.status.lower() }}">{{ row.status }}</td>
-            <td>{{ row.action }}</td>
-            <td>{{ row.target }}</td>
-            <td>{{ tiers.get(row.action, '?') }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Status</th>
+      <th>Action</th>
+      <th>Target</th>
+      <th>Tier</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in actions %}
+    <tr>
+      <td>#{{ row.id }}</td>
+      <td class="status {{ row.status.lower() }}">{{ row.status }}</td>
+      <td>{{ row.action }}</td>
+      <td>{{ row.target }}</td>
+      <td>{{ tiers.get(row.action, '?') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
 </table>
 {% else %}
-<div class="empty">No response actions have been taken yet.</div>
+<div class="empty">
+  <h3>No actions yet</h3>
+  <p>Response actions appear here after you approve them.</p>
+  <p>To take an action:</p>
+  <ol style="text-align: left; max-width: 400px; margin: 0 auto;">
+    <li>Go to <a href="/incidents">Incidents</a> and review an incident</li>
+    <li>From the CLI, ask Fluxo to block an IP, quarantine a file, or stop a process</li>
+    <li>Confirm the action (and enter your PIN for disruptive actions)</li>
+    <li>The action will appear here with its journal ID and status</li>
+  </ol>
+  <p class="note">All actions go through the policy gate &mdash; nothing runs without your explicit approval.</p>
+</div>
 {% endif %}
 
+<script>
+  setTimeout(() => location.reload(), 5000);
+</script>
 {% endblock %}

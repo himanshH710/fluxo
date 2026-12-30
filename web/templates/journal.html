@@ -9,29 +9,36 @@
 
 {% if actions %}
 <table class="journal">
-    <thead>
-        <tr>
-            <th>#</th>
-            <th>Status</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Tier</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for row in actions %}
-        <tr>
-            <td>#{{ row.id }}</td>
-            <td class="status {{ row.status.lower() }}">{{ row.status }}</td>
-            <td>{{ row.action }}</td>
-            <td>{{ row.target }}</td>
-            <td>{{ tiers.get(row.action, '?') }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Status</th>
+      <th>Action</th>
+      <th>Target</th>
+      <th>Tier</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in actions %}
+    <tr>
+      <td>#{{ row.id }}</td>
+      <td class="status {{ row.status.lower() }}">{{ row.status }}</td>
+      <td>{{ row.action }}</td>
+      <td>{{ row.target }}</td>
+      <td>{{ tiers.get(row.action, '?') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
 </table>
 {% else %}
-<div class="empty">No journal entries yet.</div>
+<div class="empty">
+  <h3>No journal entries yet</h3>
+  <p>The audit log records every action request, denial, and execution.</p>
+  <p>Take a response action from the CLI or dashboard to see it appear here.</p>
+</div>
 {% endif %}
 
+<script>
+  setTimeout(() => location.reload(), 5000);
+</script>
 {% endblock %}
