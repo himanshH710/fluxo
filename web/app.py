@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.status import HTTP_303_SEE_OTHER
 
@@ -45,6 +46,13 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
     audit = AuditLog(cfg.audit_path)
     gate = PolicyGate(audit=audit)
     templates = Jinja2Templates(directory=str(TEMPLATES))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def auth_redirect_handler(request: Request, exc: StarletteHTTPException):
+        """Redirect unauthenticated HTML requests to /login instead of returning JSON 401."""
+        if exc.status_code == 401 and "text/html" in request.headers.get("accept", ""):
+            return RedirectResponse("/login", status_code=HTTP_303_SEE_OTHER)
+        raise exc
 
     # ------------------------------------------------------------------ auth
     def get_token(request: Request) -> str | None:
@@ -90,7 +98,7 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
     # ------------------------------------------------------------------ pages
     @app.get("/", response_class=HTMLResponse)
     def root(request: Request):
-        return RedirectResponse("/incidents", status_code=HTTP_303_SEE_OTHER)
+        return RedirectResponse("/login", status_code=HTTP_303_SEE_OTHER)
 
     @app.get("/incidents", response_class=HTMLResponse)
     def incidents_page(
