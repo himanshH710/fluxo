@@ -24,7 +24,7 @@ from core.playbooks import find_matching_playbooks, load_playbooks, run_playbook
 from core.store.db import get_actions
 from policy.audit import AuditLog
 from policy.gate import PolicyGate, TIER_RULES
-from server.auth import authenticate, hash_token
+from server.auth import Agent, authenticate, hash_token
 from tools.query.recent_alerts import recent_alerts
 from tools.registry import REGISTRY, DESCRIBERS
 
