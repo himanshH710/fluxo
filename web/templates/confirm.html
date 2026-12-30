@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Action &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Confirm Action</h2>
+
+<div class="card">
+    <p><strong>Tool:</strong> {{ tool }}</p>
+    <p><strong>Tier:</strong> {{ tier }}</p>
+    <p><strong>Arguments:</strong></p>
+    <pre>{{ confirmation_text }}</pre>
+
+    {% if needs_pin %}
+    <div class="alert warning">
+        <strong>PIN required:</strong> This is a disruptive action. Enter your PIN to proceed.
+    </div>
+    {% endif %}
+</div>
+
+<form method="post" action="/actions/{{ tool }}/execute">
+    {% for k, v in args.items() %}
+    <input type="hidden" name="{{ k }}" value="{{ v }}">
+    {% endfor %}
+
+    {% if needs_confirm %}
+    <label>
+        <input type="checkbox" name="confirm" value="y" required>
+        I confirm this action
+    </label><br>
+    {% endif %}
+
+    {% if needs_pin %}
+    <label for="pin">PIN:</label>
+    <input type="password" id="pin" name="pin" required><br>
+    {% endif %}
+
+    <button type="submit">Execute</button>
+    <a href="/incidents" class="button secondary">Cancel</a>
+</form>
+
+{% endblock %}

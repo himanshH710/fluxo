@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Playbooks &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Playbooks</h2>
+
+<p class="note">Playbooks are YAML-defined response playbooks that match against incidents and run a list of actions. Each action goes through the policy gate before executing.</p>
+
+{% if playbooks %}
+<table class="playbooks">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Actions</th>
+            <th>Matching incidents</th>
+            <th>Run</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for pb in playbooks %}
+        <tr>
+            <td><code>{{ pb.id }}</code></td>
+            <td>{{ pb.name }}</td>
+            <td>{{ pb.description }}</td>
+            <td>
+                {% for a in pb.actions %}
+                <span class="chip">{{ a.tool }}{% if a.dry_run %} (dry run){% endif %}</span>
+                {% endfor %}
+            </td>
+            <td>
+                {% set matches = [] %}
+                {% for inc in incidents %}
+                    {% if pb.matches(inc.alerts[0] if inc.alerts else {}) %}
+                        {% set _ = matches.append(inc.id) %}
+                    {% endif %}
+                {% endfor %}
+                {{ matches|length }} incident(s)
+            </td>
+            <td>
+                <form method="post" action="/playbooks/{{ pb.id }}/run" style="display:inline;">
+                    <button type="submit">Run now</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">No playbooks found. Add YAML files to core/playbooks/.</div>
+{% endif %}
+
+{% endblock %}

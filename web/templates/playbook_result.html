@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Playbook Result: {{ playbook.id }} &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Playbook Result: {{ playbook.name }}</h2>
+
+<p><strong>ID:</strong> {{ playbook.id }}</p>
+<p><strong>Description:</strong> {{ playbook.description }}</p>
+
+{% if results %}
+<table class="results">
+    <thead>
+        <tr>
+            <th>Incident</th>
+            <th>Alert</th>
+            <th>Action</th>
+            <th>Status</th>
+            <th>Reason / Result</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in results %}
+        {% for pr in r.results %}
+        <tr>
+            <td>INC-{{ r.incident }}</td>
+            <td>{{ r.alert }}</td>
+            <td>{{ pr.tool }}</td>
+            <td class="status {{ pr.status.lower() }}">{{ pr.status }}</td>
+            <td>
+                {% if pr.reason %}{{ pr.reason }}{% endif %}
+                {% if pr.result %}<br><strong>Result:</strong> {{ pr.result }}{% endif %}
+                {% if pr.args %}<br><small>{{ pr.args }}</small>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">No matching incidents found for this playbook.</div>
+{% endif %}
+
+<a href="/playbooks" class="button">Back to playbooks</a>
+<a href="/incidents" class="button secondary">Back to incidents</a>
+
+{% endblock %}

@@ -41,6 +41,19 @@ services:
     volumes:
       - fluxo-logs:/app/logs
 
+  # ---------------------------------------------------------------- dashboard
+  dashboard:
+    build: .
+    command: python -m web.app --host 0.0.0.0 --port 5000
+    depends_on:
+      - server
+    environment:
+      FLUXO_DB_URL: postgresql+psycopg://fluxo:fluxo@db:5432/fluxo
+    ports:
+      - "5000:5000"
+    volumes:
+      - fluxo-logs:/app/logs
+
 volumes:
   fluxo-db-data:
   fluxo-logs:

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Action Result &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Action Result</h2>
+
+<div class="card">
+    <p><strong>Tool:</strong> {{ tool }}</p>
+    <p><strong>Status:</strong> <span class="status {{ result.status.lower() }}">{{ result.status }}</span></p>
+    {% if result.reason %}
+    <p><strong>Reason:</strong> {{ result.reason }}</p>
+    {% endif %}
+    {% if result.result %}
+    <p><strong>Result:</strong></p>
+    <pre>{{ result.result }}</pre>
+    {% endif %}
+</div>
+
+<a href="/actions" class="button">Back to actions</a>
+<a href="/incidents" class="button secondary">Back to incidents</a>
+
+{% endblock %}

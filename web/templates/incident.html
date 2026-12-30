@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}INC-{{ incident.key }} &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>INC-{{ incident.key }} &mdash; {{ incident.title }}</h2>
+
+<div class="incident-meta">
+    <div class="meta-item">
+        <strong>Priority:</strong> <span class="pri {{ incident.priority.lower() }}">{{ incident.priority }}</span>
+    </div>
+    <div class="meta-item">
+        <strong>Score:</strong> {{ incident.score }}
+    </div>
+    <div class="meta-item">
+        <strong>Status:</strong> <span class="status {{ incident.status.lower() }}">{{ incident.status }}</span>
+    </div>
+    <div class="meta-item">
+        <strong>Hosts:</strong> {{ incident.hosts|join(', ') }}
+    </div>
+    <div class="meta-item">
+        <strong>Sources:</strong> {{ incident.sources|join(', ') if incident.sources else 'agent' }}
+    </div>
+    <div class="meta-item">
+        <strong>Linked by:</strong> {{ incident.linked_by }}
+    </div>
+    <div class="meta-item">
+        <strong>Time:</strong> {{ incident.first_alert }} &rarr; {{ incident.last_alert }}
+    </div>
+</div>
+
+<h3>Why this priority</h3>
+<ul class="breakdown">
+    {% for line in incident.why_this_priority %}
+    <li>{{ line }}</li>
+    {% endfor %}
+</ul>
+
+<h3>Timeline</h3>
+<table class="timeline">
+    <thead>
+        <tr>
+            <th>Time</th>
+            <th>Alert</th>
+            <th>Rule</th>
+            <th>Severity</th>
+            <th>MITRE</th>
+            <th>Summary</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in incident.timeline %}
+        <tr>
+            <td>{{ t.time }}</td>
+            <td><code>#{{ t.alert_id }}</code></td>
+            <td>{{ t.rule }}</td>
+            <td class="sev {{ t.severity.lower() }}">{{ t.severity }}</td>
+            <td>{{ t.mitre or '&mdash;' }}</td>
+            <td>{{ t.summary }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h3>Entities</h3>
+<p class="note">
+    {% if incident.entities %}
+        {% for e in incident.entities %}
+            <span class="chip">{{ e.kind }}: {{ e.value }}</span>
+        {% endfor %}
+    {% else %}
+        None recorded.
+    {% endif %}
+</p>
+
+<h3>Suggested next steps</h3>
+<ul>
+    {% for step in incident.suggested_next_steps %}
+    <li>{{ step }}</li>
+    {% endfor %}
+</ul>
+
+<form method="post" action="/actions/update_incident/execute" class="status-form">
+    <input type="hidden" name="tool" value="update_incident">
+    <input type="hidden" name="incident_id" value="{{ incident.key }}">
+    <label>Set status:</label>
+    <select name="status">
+        <option value="open" {% if incident.status == 'open' %}selected{% endif %}>Open</option>
+        <option value="investigating" {% if incident.status == 'investigating' %}selected{% endif %}>Investigating</option>
+        <option value="closed" {% if incident.status == 'closed' %}selected{% endif %}>Closed</option>
+    </select>
+    <button type="submit">Update</button>
+</form>
+
+{% endblock %}

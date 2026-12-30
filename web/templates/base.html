@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Fluxo{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <a href="/incidents">Fluxo</a>
+            <span class="tag">Dashboard</span>
+        </div>
+        <div class="user">
+            {% if agent %}
+                <span>{{ agent.name }} ({{ agent.agent_id }})</span>
+                <form action="/logout" method="post" style="display:inline; margin-left:10px;">
+                    <button type="submit">Logout</button>
+                </form>
+            {% endif %}
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <a href="/incidents" {% if request.url.path == '/incidents' %}class="active"{% endif %}>Incidents</a>
+        <a href="/actions" {% if request.url.path == '/actions' %}class="active"{% endif %}>Actions</a>
+        <a href="/journal" {% if request.url.path == '/journal' %}class="active"{% endif %}>Journal</a>
+        <a href="/playbooks" {% if request.url.path.startswith('/playbooks') %}class="active"{% endif %}>Playbooks</a>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="foot">
+        Fluxo &mdash; local-first AI-assisted SOC. Nothing runs without your approval.
+    </footer>
+</body>
+</html>

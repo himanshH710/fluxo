@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Action Journal &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Action Journal</h2>
+
+<p class="note">Tamper-evident audit trail of every action requested, declined, denied, and executed.</p>
+
+{% if actions %}
+<table class="journal">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Status</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Tier</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in actions %}
+        <tr>
+            <td>#{{ row.id }}</td>
+            <td class="status {{ row.status.lower() }}">{{ row.status }}</td>
+            <td>{{ row.action }}</td>
+            <td>{{ row.target }}</td>
+            <td>{{ tiers.get(row.action, '?') }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">No journal entries yet.</div>
+{% endif %}
+
+{% endblock %}

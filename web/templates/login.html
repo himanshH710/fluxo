@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Login &bull; Fluxo{% endblock %}
+
+{% block content %}
+<div class="card center">
+    <h1>Log in</h1>
+    {% if error %}
+        <div class="alert error">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login">
+        <label for="token">Agent token</label>
+        <input type="password" id="token" name="token" required placeholder="fx_...">
+        <p class="hint">Get your token from <code>python -m server.admin create-agent</code>. It is shown only once at creation.</p>
+        <button type="submit">Sign in</button>
+    </form>
+</div>
+{% endblock %}

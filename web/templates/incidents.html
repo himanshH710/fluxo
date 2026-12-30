@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Incidents &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Incidents</h2>
+
+<form class="filter" method="get">
+    <label>Min priority:
+        <select name="min_priority">
+            <option value="P1" {% if min_priority == 'P1' %}selected{% endif %}>P1 (most urgent)</option>
+            <option value="P2" {% if min_priority == 'P2' %}selected{% endif %}>P2</option>
+            <option value="P3" {% if min_priority == 'P3' %}selected{% endif %}>P3</option>
+            <option value="P4" {% if min_priority == 'P4' %}selected{% endif %}>P4</option>
+        </select>
+    </label>
+    <label>Status:
+        <select name="status">
+            <option value="" {% if status == '' %}selected{% endif %}>Any</option>
+            <option value="open" {% if status == 'open' %}selected{% endif %}>Open</option>
+            <option value="investigating" {% if status == 'investigating' %}selected{% endif %}>Investigating</option>
+            <option value="closed" {% if status == 'closed' %}selected{% endif %}>Closed</option>
+        </select>
+    </label>
+    <button type="submit">Filter</button>
+    <a href="/incidents" class="button small">Reset</a>
+</form>
+
+{% if incidents %}
+<table class="incidents">
+    <thead>
+        <tr>
+            <th>Priority</th>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Score</th>
+            <th>Status</th>
+            <th>Hosts</th>
+            <th>Start</th>
+            <th>Alerts</th>
+            <th>Linked by</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for inc in incidents %}
+        <tr>
+            <td class="pri {{ inc.priority.lower() }}">{{ inc.priority }}</td>
+            <td><a href="/incidents/{{ inc.key }}">{{ inc.id }}</a></td>
+            <td>{{ inc.title }}</td>
+            <td>{{ inc.score }}</td>
+            <td class="status {{ inc.status.lower() }}">{{ inc.status }}</td>
+            <td>{{ inc.hosts|join(', ') }}</td>
+            <td>{{ inc.first_alert }}</td>
+            <td>{{ inc.alert_count }}</td>
+            <td>{{ inc.linked_by }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p class="note">{{ incidents|length }} incident(s) shown. Click an ID for the full timeline.</p>
+{% else %}
+<div class="empty">No incidents match your filter.</div>
+{% endif %}
+
+{% endblock %}

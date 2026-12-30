@@ -1,0 +1,18 @@
+id: ransomware_response
+name: Ransomware response
+description: Block the attacker IP and quarantine the suspicious program when a critical file-change alert fires
+conditions:
+  - rule: MASS_FILE_CHANGE
+    severity: critical
+actions:
+  - tool: block_ip
+    args:
+      ip: "{{ alert.ip }}"
+      reason: "Ransomware C2 address from {{ incident.id }}"
+    confirm: true
+    dry_run: true
+  - tool: quarantine_file
+    args:
+      path: "{{ alert.exe }}"
+    confirm: true
+    dry_run: true

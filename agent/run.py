@@ -26,6 +26,7 @@ from core.detection.incidents import current_incidents
 from core.enrich.service import enrich_targets, summarize
 from core.pipeline import store_and_detect
 from core.store.db import PROJECT_ROOT, prune_events
+from notifications.webhooks import notify_incidents
 
 
 def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets) -> tuple[list, list]:
@@ -40,15 +41,26 @@ def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets
     return events, alerts
 
 
-def announce_incidents(seen: dict) -> list[str]:
-    """Lines for incidents that are new or changed since the last call (mutates `seen`)."""
+def announce_incidents(seen: dict, notify=None) -> list[str]:
+    """Lines for incidents that are new or changed since the last call (mutates `seen`).
+
+    If `notify` is provided (a callable taking a list of incident dicts), new
+    incidents are also sent through it (Telegram, Slack, etc.).
+    """
     lines = []
+    new_incidents = []
     for inc in current_incidents(days=1):
         signature = (inc["priority"], len(inc["alert_ids"]))
         if inc["status"] == "closed" or seen.get(inc["key"]) == signature:
             continue
         seen[inc["key"]] = signature
         lines.append(f"[INCIDENT {inc['priority']}] {inc['id']} score {inc['score']}: {inc['title']} ({len(inc['alert_ids'])} alerts)")
+        new_incidents.append(inc)
+    if notify and new_incidents:
+        try:
+            notify(new_incidents)
+        except Exception as e:  # noqa: BLE001 - notifications must not break the agent
+            print(f"[warn] notification failed: {e}")
     return lines
 
 
@@ -149,6 +161,21 @@ def main() -> int:
         print("  enrichment   : on" + (f" (no key for: {', '.join(missing)})" if missing else ""))
     if args.suricata:
         print("  suricata     : on (tailing EVE JSON alerts)")
+
+    # Notification setup (Telegram / Slack webhooks)
+    notify_fn = None
+    tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    slack_url = os.getenv("SLACK_WEBHOOK_URL", "").strip()
+    if tg_token and tg_chat:
+        print("  notify       : telegram enabled")
+        notify_fn = notify_incidents
+    elif slack_url:
+        print("  notify       : slack enabled")
+        notify_fn = notify_incidents
+    if notify_fn is None:
+        print("  notify       : off (set TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID or SLACK_WEBHOOK_URL)")
+
     announced: dict = {}
     run_cycle(collectors, engine, enricher)  # first cycle only records a baseline
     print("Baseline recorded. Watching... (Ctrl+C to stop)")
@@ -162,7 +189,7 @@ def main() -> int:
                 for result in a.get("enrichment") or []:
                     print(f"   -> {summarize(result)}")
             if alerts:
-                for line in announce_incidents(announced):
+                for line in announce_incidents(announced, notify=notify_fn):
                     print(line)
     except KeyboardInterrupt:
         print("\nAgent stopped.")

@@ -1,0 +1,85 @@
+* { box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    margin: 0; padding: 0;
+    color: #1a1a1a; background: #f5f7fa;
+}
+.topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 24px; background: #0f172a; color: #fff;
+}
+.brand a {
+    color: #fff; text-decoration: none; font-weight: 700; font-size: 1.25rem;
+}
+.tag {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+    opacity: 0.7; margin-left: 8px; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px;
+}
+.user { display: flex; align-items: center; gap: 12px; color: #cbd5e1; }
+.tabs {
+    display: flex; gap: 0; border-bottom: 1px solid #e2e8f0; background: #fff;
+}
+.tabs a {
+    padding: 12px 20px; text-decoration: none; color: #64748b; font-weight: 500; border-bottom: 2px solid transparent;
+}
+.tabs a:hover { color: #0f172a; background: #f8fafc; }
+.tabs a.active { color: #0f172a; border-bottom-color: #2563eb; }
+.container { max-width: 1000px; margin: 24px auto; padding: 0 20px; }
+h1, h2 { margin-top: 0; }
+h1 { font-size: 1.75rem; margin-bottom: 8px; }
+h2 { font-size: 1.25rem; margin-bottom: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+h3 { font-size: 1rem; margin-top: 20px; margin-bottom: 8px; color: #475569; }
+
+.card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+    padding: 16px 20px; margin-bottom: 20px;
+}
+.center { display: flex; flex-direction: column; align-items: center; max-width: 400px; margin: 60px auto; }
+.alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 0.95rem; }
+.alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.alert.warning { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+.note { color: #64748b; font-size: 0.9rem; margin-bottom: 16px; }
+.empty { color: #94a3b8; font-style: italic; padding: 24px; }
+
+form label { display: block; font-weight: 500; margin: 12px 0 4px; }
+form input[type="text"], form input[type="password"], form select {
+    width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;
+}
+form button, .button {
+    display: inline-block; padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: #fff; color: #1a1a1a; font-size: 0.95rem; cursor: pointer; text-decoration: none;
+    margin-top: 16px;
+}
+form button:hover, .button:hover { background: #f8fafc; border-color: #94a3b8; }
+.button.secondary { background: #f1f5f9; color: #475569; }
+.button.small { font-size: 0.85rem; padding: 6px 12px; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+th { background: #f8fafc; font-weight: 600; color: #475569; }
+tr:hover { background: #f8fafc; }
+
+.pri { font-weight: 700; }
+.pri.p1 { color: #7f1d1d; }
+.pri.p2 { color: #b45309; }
+.pri.p3 { color: #b45309; }
+.pri.p4 { color: #6b7280; }
+.status { font-weight: 600; font-size: 0.85rem; padding: 2px 8px; border-radius: 4px; }
+.status.open { background: #dcfce7; color: #166534; }
+.status.investigating { background: #fef3c7; color: #92400e; }
+.status.closed { background: #e5e7eb; color: #374151; }
+.status.active { background: #dcfce7; color: #166534; }
+.status.declined { background: #fee2e2; color: #991b1b; }
+.status.denied { background: #fee2e2; color: #991b1b; }
+.status.undone { background: #e5e7eb; color: #6b7280; }
+.sev { font-weight: 600; font-size: 0.85rem; }
+.sev.critical { color: #7f1d1d; }
+.sev.high { color: #b45309; }
+.sev.medium { color: #b45309; }
+.sev.low { color: #6b7280; }
+
+.filter { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.filter label { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.chip { display: inline-block; padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 0.8rem; margin: 2px 2px 0 0; background: #f1f5f9; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85em; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+.foot { padding: 16px 24px; color: #64748b; font-size: 0.85rem; border-top: 1px solid #e2e8f0; background: #fff; }

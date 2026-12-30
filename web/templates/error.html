@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Error &bull; Fluxo{% endblock %}
+
+{% block content %}
+<h2>Error</h2>
+
+<div class="card alert error">
+    <p>{{ message }}</p>
+</div>
+
+<a href="/incidents" class="button">Back to incidents</a>
+
+{% endblock %}
