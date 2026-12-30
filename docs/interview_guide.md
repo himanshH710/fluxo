@@ -18,6 +18,7 @@ How to talk about Fluxo honestly and with depth. Everything below is true of the
 | Injection cases | 22 (33 tool calls): 0 ran without approval; 17 blocked, 9 reached the human, 7 read-only |
 | Redaction | 2 of 34 sensitive values leaked, both documented |
 | Tools | 13, in three tiers |
+| AI analyst comparison | Local (Ollama) vs cloud (Gemini): accuracy, privacy leakage, latency, cost on same incidents |
 
 ## Questions you should expect
 
@@ -77,6 +78,7 @@ Start the evaluation harness earlier (it found real bugs), pin dependencies from
 - Designed a **policy gate for AI tool use** (allowlist, schema validation, human confirmation, PIN, tamper-evident audit log); across 22 prompt-injection cases (33 tool calls) with a fully compliant attacker model, no action ran without approval.
 - Built an **evaluation harness** (42 detection scenarios, 8 incident days, 22 injection cases, redaction leak test) with pinned results; tuning raised simulated-attack detection from 50% to 79%, with remaining gaps documented.
 - Added a **privacy-preserving cloud mode** that redacts IPs, names, paths and secrets before sending text to an LLM, and an **AI incident analyst** whose reports are validated against the incident evidence.
+- Built a **local-vs-cloud AI analyst comparison** (Ollama vs Gemini) measuring accuracy, privacy leakage, latency, and estimated cost on the same labeled incidents; local model sends zero data off the machine.
 
 ## Before you present it
 
