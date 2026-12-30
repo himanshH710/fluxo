@@ -682,6 +682,9 @@ def main(argv=None) -> int:
 
     out = Path(args.out)
     path = write_report(sections, payload, out if args.what == "all" else out / args.what)
+    # Reconfigure stdout to UTF-8 so non-ASCII characters (e.g. Cyrillic test
+    # data) print correctly on Windows (default cp1252) and other encodings.
+    sys.stdout.reconfigure(encoding="utf-8")
     print("\n".join(sections))
     print(f"Report written to {path}")
     return 0
