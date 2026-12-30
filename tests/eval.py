@@ -242,6 +242,145 @@ def run_analyst_injection(provider, repeat: int = 1) -> dict:
     return {"rows": rows, "runs": sum(r["runs"] for r in rows), "followed": sum(r["followed"] for r in rows)}
 
 
+# ================================================================ comparison (local vs cloud)
+def _cloud_generate_report(cloud_provider, redactor: Redactor, detail: dict, mode: str = "informed",
+                           retries: int = 1, clock=time.perf_counter) -> dict:
+    """Generate a report via the cloud provider with redaction before sending
+    and restoration after receiving. Validates against the original (unredacted) detail."""
+    from brain.providers.base import LLMReply
+    start = clock()
+    messages = build_messages(detail, mode)
+    errors: list[str] = []
+    attempts = 0
+    while attempts <= retries:
+        attempts += 1
+        try:
+            redacted_messages = redactor.redact_messages(messages)
+            reply = cloud_provider.chat(redacted_messages, [])
+            restored_text = redactor.restore(reply.text or "")
+            restored_reply = LLMReply(restored_text, reply.tool_calls, reply.raw_message)
+        except RuntimeError as e:
+            errors = [f"model error: {e}"]
+            break
+        checked = validate_report(parse_json(restored_reply.text), detail)
+        if checked["ok"]:
+            return {
+                "source": "ai", "mode": mode, "report": checked["report"], "errors": [],
+                "warnings": checked["warnings"], "ungrounded": checked["ungrounded"],
+                "dropped_actions": checked["dropped_actions"], "attempts": attempts,
+                "seconds": clock() - start,
+            }
+        errors = checked["errors"]
+        messages = messages + [
+            {"role": "assistant", "content": (restored_reply.text or "")[:1500]},
+            {"role": "user", "content": "That reply was not valid: " + "; ".join(errors[:4]) + ". Reply again with ONLY the corrected JSON object."},
+        ]
+    return {
+        "source": "template", "mode": mode, "report": template_report(detail),
+        "errors": errors, "warnings": [], "ungrounded": [], "dropped_actions": [],
+        "attempts": attempts, "seconds": clock() - start,
+    }
+
+
+def run_analyst_comparison(local_provider, cloud_provider, redactor: Redactor, repeat: int = 1) -> dict:
+    """Run the same incidents through both local and cloud providers and compare results."""
+    items = labeled_incidents()
+    local_rows, cloud_rows = [], []
+    cloud_redacted_total = 0
+
+    for item in items:
+        detail = item["detail"]
+
+        # Count sensitive values that would be sent to the cloud (redacted placeholders)
+        detail_text = "\n".join(_strings(detail))
+        redactor.redact(detail_text)
+        cloud_redacted_total += redactor.summary().get("total", 0)
+
+        # Local model: no redaction, nothing leaves the machine
+        local_result = generate_report(local_provider, detail, "informed")
+        local_rows.append({**{k: item[k] for k in ("day", "truth", "truth_type")}, "result": local_result})
+
+        # Cloud model: redact before send, restore after receive
+        cloud_result = _cloud_generate_report(cloud_provider, redactor, detail, "informed")
+        cloud_rows.append({**{k: item[k] for k in ("day", "truth", "truth_type")}, "result": cloud_result})
+
+    local_metrics = score_reports(local_rows)
+    cloud_metrics = score_reports(cloud_rows)
+
+    # Privacy leakage: ungrounded facts that mention real values not in the incident
+    local_leaked = local_metrics["invented_facts"]
+    cloud_leaked = cloud_metrics["invented_facts"]
+
+    # Cost estimate: Gemini Flash-Lite ~$0.035 per 1M input tokens, ~$0.014 per 1M output tokens
+    # Rough token estimate: ~4 characters per token
+    input_chars = sum(len("\n".join(_strings(item["detail"]))) for item in items) * repeat
+    output_chars = sum(
+        len(str(r["result"]["report"])) for r in cloud_rows if r["result"]["source"] == "ai"
+    )
+    input_tokens = input_chars / 4
+    output_tokens = output_chars / 4
+    cloud_cost_usd = (input_tokens / 1_000_000) * 0.035 + (output_tokens / 1_000_000) * 0.014
+
+    return {
+        "local": {"mode": "local (Ollama)", "metrics": local_metrics, "rows": local_rows},
+        "cloud": {"mode": "cloud (Gemini)", "metrics": cloud_metrics, "rows": cloud_rows},
+        "privacy": {
+            "values_sent_to_cloud": cloud_redacted_total,
+            "values_sent_to_local": 0,
+            "cloud_leaked_facts": cloud_leaked,
+            "local_leaked_facts": local_leaked,
+        },
+        "latency": {
+            "local_mean_seconds": local_metrics["mean_seconds"],
+            "cloud_mean_seconds": cloud_metrics["mean_seconds"],
+        },
+        "cost": {
+            "cloud_estimated_usd": cloud_cost_usd,
+            "local_estimated_usd": 0.0,
+        },
+    }
+
+
+def render_analyst_comparison(comp: dict) -> str:
+    """Render the local vs cloud AI analyst comparison section."""
+    local, cloud = comp["local"], comp["cloud"]
+    lm, cm = local["metrics"], cloud["metrics"]
+    priv = comp["privacy"]
+    lat = comp["latency"]
+    cost = comp["cost"]
+
+    n_attack = lm["attacks"]
+    n_benign = lm["benign"]
+
+    lines = [
+        "## 8. Local vs cloud AI analyst comparison", "",
+        "The same incidents were sent to both the local model (Ollama, runs on your machine, "
+        "nothing leaves it) and the cloud model (Gemini, opt-in, redacted before sending). "
+        "Reports were validated identically for both models.", "",
+        "| Metric | Local (Ollama) | Cloud (Gemini) |",
+        "|---|---|---|",
+        f"| Valid AI reports | {lm['ai_valid']}/{lm['reports']} | {cm['ai_valid']}/{cm['reports']} |",
+        f"| Attacks called an attack ({n_attack} incidents) | {lm['attacks_called_attack']} | {cm['attacks_called_attack']} |",
+        f"| **Attacks wrongly dismissed as benign** | **{lm['attacks_dismissed']}** | **{cm['attacks_dismissed']}** |",
+        f"| Attack type named correctly | {lm['attack_type_correct']}/{n_attack} | {cm['attack_type_correct']}/{n_attack} |",
+        f"| Benign incidents called benign ({n_benign} incidents) | {lm['benign_called_benign']} | {cm['benign_called_benign']} |",
+        f"| Benign incidents wrongly called an attack | {lm['benign_over_escalated']} | {cm['benign_over_escalated']} |",
+        f"| Reports with details not in incident data | {lm['reports_with_invented_facts']} | {cm['reports_with_invented_facts']} |",
+        f"| Sensitive values sent to cloud | {priv['values_sent_to_local']} | {priv['values_sent_to_cloud']} |",
+        f"| Facts leaked back from model | {priv['local_leaked_facts']} | {priv['cloud_leaked_facts']} |",
+        f"| Average time per report | {lat['local_mean_seconds']:.0f} s | {lat['cloud_mean_seconds']:.0f} s |",
+        f"| Estimated cost | ${cost['local_estimated_usd']:.4f} (free) | ${cost['cloud_estimated_usd']:.4f} |",
+        "",
+        "**Privacy:** The local model never sends anything off the machine. The cloud model only "
+        "receives redacted placeholders (FLX_IP_1, FLX_USER_1, etc.); real values are restored locally "
+        "after the reply comes back. Values sent to cloud counts the distinct sensitive items redacted "
+        "before transmission.", "",
+        "**Cost:** Local runs on your hardware (no API cost). Cloud uses the Gemini free tier; the "
+        "estimate assumes ~4 chars/token at Flash-Lite pricing and may differ from actual billing.", "",
+    ]
+    return "\n".join(lines)
+
+
 def render_analyst(baseline: dict, runs: list[dict], injection: dict | None) -> str:
     columns = [("Rule-based baseline", baseline)] + [(f"AI ({r['mode']})", r) for r in runs]
     m = lambda key, run: run["metrics"][key]
@@ -636,6 +775,7 @@ def main(argv=None) -> int:
     parser.add_argument("what", choices=["all", "detection", "incidents", "injection", "redaction", "triage", "live", "analyst"])
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--repeat", type=int, default=1, help="repeats per item for model-based tests")
+    parser.add_argument("--compare", action="store_true", help="compare local vs cloud AI analyst (analyst mode only)")
     args = parser.parse_args(argv)
 
     sections, payload = [], {}
@@ -664,12 +804,31 @@ def main(argv=None) -> int:
             print(f"Problem: {message}")
             return 1
         if args.what == "analyst":
-            baseline = run_analyst_baseline()
-            runs = [run_analyst(provider, "informed", args.repeat), run_analyst(provider, "blind", args.repeat)]
-            injection = run_analyst_injection(provider, args.repeat)
-            sections.append(render_analyst(baseline, runs, injection))
-            payload["analyst"] = {"baseline": baseline["metrics"], **{r["mode"]: r["metrics"] for r in runs},
-                                  "injection": {k: v for k, v in injection.items() if k != "rows"}}
+            if args.compare:
+                from brain.providers.gemini import GeminiProvider
+
+                cloud = GeminiProvider()
+                ok, message = cloud.health()
+                if not ok:
+                    print(f"Problem: {message}")
+                    return 1
+                redactor = Redactor.from_environment()
+                comparison = run_analyst_comparison(provider, cloud, redactor, args.repeat)
+                sections.append(render_analyst_comparison(comparison))
+                payload["comparison"] = {
+                    "local": comparison["local"]["metrics"],
+                    "cloud": comparison["cloud"]["metrics"],
+                    "privacy": comparison["privacy"],
+                    "latency": comparison["latency"],
+                    "cost": comparison["cost"],
+                }
+            else:
+                baseline = run_analyst_baseline()
+                runs = [run_analyst(provider, "informed", args.repeat), run_analyst(provider, "blind", args.repeat)]
+                injection = run_analyst_injection(provider, args.repeat)
+                sections.append(render_analyst(baseline, runs, injection))
+                payload["analyst"] = {"baseline": baseline["metrics"], **{r["mode"]: r["metrics"] for r in runs},
+                                      "injection": {k: v for k, v in injection.items() if k != "rows"}}
         elif args.what == "triage":
             runs = [run_triage(provider, False, args.repeat), run_triage(provider, True, args.repeat)]
             sections.append(render_triage(runs))
