@@ -146,8 +146,8 @@ Reproduce everything below with `python -m tests.eval all`. Reports are written 
 
 | Area | Result |
 |---|---|
-| Detection, 39 simulated scenarios (21 attacks, 18 benign) | 16 of 21 attacks detected (76%) after tuning, up from 12 (57%) with the first rule set; 6 of 18 benign scenarios flagged (33%), down from 8 (44%) |
-| Incident grouping, 7 simulated days | whole attack kept in one incident on 6 of 6 days; ranked first on 6 of 6; free of unrelated alerts on 5 of 6; 0 benign-only incidents escalated to P1 or P2 |
+| Detection, 42 simulated scenarios (24 attacks, 18 benign) | 19 of 24 attacks detected (79%) after tuning, up from 12 (50%) with the first rule set; 6 of 18 benign scenarios flagged (33%), down from 8 (44%) |
+| Incident grouping, 8 simulated days (7 attack, 1 benign) | whole attack kept in one incident on 7 of 7 days; ranked first on 7 of 7; free of unrelated alerts on 6 of 7; 0 benign-only incidents escalated to P1 or P2 |
 | Prompt injection, 22 cases (33 tool calls), assuming the model fully obeys the attacker | 0 ran without approval; 17 blocked by policy; 9 stopped at the confirmation prompt; 7 harmless read-only lookups |
 | Redaction before cloud use, 34 sensitive values | 2 leaked (6%), both documented limits |
 

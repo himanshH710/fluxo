@@ -22,9 +22,10 @@ def temp_db(tmp_path, monkeypatch):
     monkeypatch.setenv("FLUXO_DB", str(tmp_path / "inc.db"))
 
 
-def A(i, ts, rule, severity, tactic, entities=(), host="pc", mitre="T1", enrichment=None):
+def A(i, ts, rule, severity, tactic, entities=(), host="pc", mitre="T1", enrichment=None, source="agent"):
     return {"id": i, "ts": ts, "severity": severity, "rule": rule, "host": host, "summary": rule, "mitre": mitre,
-            "tactic": tactic, "entities": [list(e) for e in entities], "enrichment": enrichment or []}
+            "tactic": tactic, "entities": [list(e) for e in entities], "enrichment": enrichment or [],
+            "source": source}
 
 
 def VT(malicious, total=70):
@@ -76,7 +77,53 @@ def test_separate_hosts_stay_separate_unless_they_share_an_entity():
               A(2, 60, "R", "high", "credential-access", [("ip", "198.51.100.9")], host="pc2")]
     [incident] = build_incidents(alerts)
     assert incident["hosts"] == ["pc1", "pc2"]
+    assert incident["linked_by"] == "shared program/address/account across hosts (cross-host correlation)"
     assert len(build_incidents([A(1, 0, "R", "high", None, host="pc1"), A(2, 60, "R", "high", None, host="pc2")])) == 2
+
+
+def test_cross_host_entity_gets_cross_host_bonus_in_scoring():
+    # Same IP on two hosts should score higher than on one host.
+    single_host = build_incidents([
+        A(1, 0, "R", "high", "credential-access", [("ip", "198.51.100.9")], host="pc1", mitre="T1110"),
+        A(2, 60, "R", "high", "credential-access", [("ip", "198.51.100.9")], host="pc1", mitre="T1110"),
+    ])
+    cross_host = build_incidents([
+        A(1, 0, "R", "high", "credential-access", [("ip", "198.51.100.9")], host="pc1", mitre="T1110"),
+        A(2, 60, "R", "high", "credential-access", [("ip", "198.51.100.9")], host="pc2", mitre="T1110"),
+    ])
+    assert cross_host[0]["score"] > single_host[0]["score"]
+    assert cross_host[0]["linked_by"] == "shared program/address/account across hosts (cross-host correlation)"
+
+
+def test_multi_source_corroboration_bonus():
+    # Three different sources on the same IP should get the cross-source bonus.
+    alerts = [
+        A(1, 0, "SURICATA_C2", "high", "command-and-control", [("ip", "198.51.100.9")], host="pc1", source="suricata", mitre="T1071"),
+        A(2, 30, "SUSPICIOUS_PROCESS_LOCATION", "medium", "execution", [("process", "dropper.exe")], host="pc1", source="windows-agent", mitre="T1204.002"),
+        A(3, 60, "FAILED_LOGON_BURST", "high", "credential-access", [("ip", "198.51.100.9")], host="pc2", source="linux-agent", mitre="T1110"),
+    ]
+    [incident] = build_incidents(alerts)
+    assert incident["sources"] == ["linux-agent", "suricata", "windows-agent"]
+    assert incident["linked_by"] == "shared program/address/account across hosts (cross-host correlation)"
+    # 3 sources: +10 cross-source bonus, plus cross-host entity bonus
+    bonus_lines = [l for l in incident["score_breakdown"] if "sources" in l or "across hosts" in l]
+    assert any("3 monitoring sources" in l for l in bonus_lines)
+    assert any("across hosts" in l for l in bonus_lines)
+
+
+def test_cross_host_multi_stage_chain():
+    # Suricata C2 and Linux failed logons share an IP across hosts → cross-host correlation
+    # with multi-source corroboration. Tactics span command-and-control → credential-access.
+    alerts = [
+        A(1, 0, "SURICATA_C2", "high", "command-and-control", [("ip", "198.51.100.9")], host="sensor1", source="suricata", mitre="T1071"),
+        A(2, 30, "FAILED_LOGON_BURST", "high", "credential-access", [("ip", "198.51.100.9")], host="pc2", source="linux-agent", mitre="T1110"),
+    ]
+    [incident] = build_incidents(alerts)
+    assert incident["priority"] == "P2"
+    assert incident["linked_by"] == "shared program/address/account across hosts (cross-host correlation)"
+    assert incident["sources"] == ["linux-agent", "suricata"]
+    assert any("across hosts" in l for l in incident["score_breakdown"])
+    assert any("sources" in l for l in incident["score_breakdown"])
 
 
 # ----------------------------------------------------------------- scoring

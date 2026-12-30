@@ -39,4 +39,7 @@ DAYS = [
     Day("D7", "USB drive inserted, then mass file changes",
         [("A20", 0, "attack"), ("A01", 90, "attack")],
         truth_type="Probable ransomware-style intrusion"),
+    Day("D8", "Multi-source attack: Suricata C2 beacon from same IP as Linux brute force",
+        [("A23", 0, "attack"), ("A13", 60, "attack")],
+        truth_type="Credential attack"),
 ]

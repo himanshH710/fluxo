@@ -6,6 +6,11 @@ Two kinds of links join alerts:
 Only strong links earn the "attack chain" bonus, so two unrelated programs that merely
 ran close together do not look like an intrusion. The score is a transparent sum
 (see score_breakdown) rather than a model output, so every priority can be explained.
+
+Cross-host correlation: when the same entity (program, IP, account) appears on multiple
+hosts, that's a stronger signal than same-host activity alone. Alerts from different
+monitoring sources (Windows agent, Linux agent, Suricata IDS) corroborate each other,
+so multi-source incidents score higher.
 """
 
 import json
@@ -32,6 +37,13 @@ GENERIC_PROCESSES = {
 HOST_GAP_SECONDS = int(os.getenv("FLUXO_INCIDENT_GAP_SECONDS", "120"))
 ENTITY_WINDOW_SECONDS = 24 * 3600
 PRIORITIES = [(80, "P1"), (55, "P2"), (30, "P3"), (0, "P4")]
+
+# Cross-host scoring bonuses.
+# An incident touching multiple monitoring sources is more likely to be a real
+# coordinated attack than one source acting alone.
+CROSS_SOURCE_BONUS = {2: 5, 3: 10}   # 2 sources: +5, 3+ sources: +10
+# When an entity is shared across hosts, that's lateral movement: +5.
+CROSS_HOST_ENTITY_BONUS = 5
 
 NEXT_STEPS = {
     "Probable ransomware-style intrusion": [
@@ -171,6 +183,29 @@ def score_breakdown(alerts: list[dict], chains: list[list[dict]]) -> tuple[int, 
         parts.append((10, "bad reputation on a lookup (VirusTotal or AbuseIPDB)"))
     elif all_clean and len(tactics) <= 1:
         parts.append((-10, "every file looked up is known clean"))
+
+    # Cross-host correlation bonuses.
+    sources = {a.get("source", "agent") for a in alerts}
+    if len(sources) >= 3:
+        parts.append((CROSS_SOURCE_BONUS[3], f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})"))
+    elif len(sources) == 2:
+        parts.append((CROSS_SOURCE_BONUS[2], f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})"))
+
+    hosts = {a["host"] for a in alerts}
+    if len(hosts) > 1:
+        # Cross-host entity sharing: same program/IP/account on multiple hosts = lateral movement.
+        cross_host_entities = 0
+        entity_hosts: dict = {}
+        for a in alerts:
+            for kind, value in a.get("entities") or []:
+                if kind in LINK_KINDS and (kind != "process" or value not in GENERIC_PROCESSES):
+                    entity_hosts.setdefault((kind, value), set()).add(a["host"])
+        for hosts_for_entity in entity_hosts.values():
+            if len(hosts_for_entity) > 1:
+                cross_host_entities += 1
+        if cross_host_entities:
+            parts.append((cross_host_entities * CROSS_HOST_ENTITY_BONUS, f"{cross_host_entities} entity shared across hosts (lateral movement)"))
+
     score = max(0, min(100, sum(p for p, _ in parts)))
     return score, [f"{p:+d}: {why}" for p, why in parts]
 
@@ -223,17 +258,30 @@ def build_incidents(alerts: list[dict], states: dict | None = None, host_gap: in
                 if (kind, value) not in seen_e and kind in ("process", "ip", "user", "device"):
                     seen_e.add((kind, value))
                     entities.append({"kind": kind, "value": value})
+
+        # Determine how this incident is linked: cross-host entity sharing is the strongest signal.
+        hosts = sorted({a["host"] for a in members_alerts})
+        sources = {a.get("source", "agent") for a in members_alerts}
+        if len(members_alerts) == 1:
+            linked_by = "single alert"
+        elif len(hosts) > 1 and chain_list:
+            linked_by = "shared program/address/account across hosts (cross-host correlation)"
+        elif chain_list:
+            linked_by = "shared program/address/account"
+        else:
+            linked_by = "same host, close in time"
+
         incidents.append({
             "key": key, "id": f"INC-{key}", "title": title, "score": score, "priority": priority_for(score),
             "severity": worst, "status": states.get(key, "open"),
-            "hosts": sorted({a["host"] for a in members_alerts}),
+            "hosts": hosts,
+            "sources": sorted(sources),
             "start": members_alerts[0]["ts"], "end": members_alerts[-1]["ts"],
             "alert_ids": [a["id"] for a in members_alerts],
             "rules": sorted({a["rule"] for a in members_alerts}),
             "techniques": sorted({a["mitre"] for a in members_alerts if a.get("mitre")}),
             "tactics": [TACTIC_LABEL[t] for t in tactics_in_order],
-            "linked_by": ("single alert" if len(members_alerts) == 1 else
-                          "shared program/address/account" if chain_list else "same host, close in time"),
+            "linked_by": linked_by,
             "entities": entities[:12], "score_breakdown": breakdown,
             "next_steps": NEXT_STEPS.get(title, NEXT_STEPS["Suspicious activity"]),
             "alerts": members_alerts,

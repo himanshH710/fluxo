@@ -4,9 +4,8 @@ version: "3.8"
 #   openssl req -x509 -newkey rsa:2048 -keyout nginx/tls.key -out nginx/tls.crt -days 365 -nodes -subj "/CN=localhost"
 # (tls.key and tls.crt are gitignored; generate them locally.)
 #
-# Multi-source lab: Fluxo server + PostgreSQL + Suricata IDS + TLS proxy.
-# A Linux agent runs separately (in WSL2 or native Linux) with:
-#   python -m agent.run --server http://fluxo:8000 --token <token> --suricata
+# The server listens on 127.0.0.1 only (no TLS needed for local-only use).
+# The agent refuses plain HTTP to other machines, but on this machine it's fine.
 
 services:
   # ---------------------------------------------------------------- database
@@ -42,50 +41,6 @@ services:
     volumes:
       - fluxo-logs:/app/logs
 
-  # ---------------------------------------------------------------- Suricata IDS
-  suricata:
-    image: suricata-ics/suricata:7.0
-    cap_add:
-      - NET_RAW
-    volumes:
-      - ./suricata/suricata.yaml:/etc/suricata/suricata.yaml:ro
-      - ./suricata/rules:/etc/suricata/rules:ro
-      - suricata-logs:/var/log/suricata
-    command: ["-c", "/etc/suricata/suricata.yaml", "-i", "eth0", "--af-packet"]
-
-  # ---------------------------------------------------------------- Suricata forwarder
-  # Reads Suricata EVE JSON alerts and forwards them to the Fluxo server.
-  # Set SURICATA_TOKEN to an ingest token created with `python -m server.admin create-agent`.
-  suricata-forwarder:
-    build: .
-    depends_on:
-      server:
-        condition: service_started
-      suricata:
-        condition: service_started
-    environment:
-      FLUXO_DB_URL: postgresql+psycopg://fluxo:fluxo@db:5432/fluxo
-    volumes:
-      - suricata-logs:/var/log/suricata:ro
-    command: ["python", "tools/suricata_forwarder.py",
-              "--eve", "/var/log/suricata/eve.json",
-              "--server", "http://server:8000",
-              "--token", "${SURICATA_TOKEN:-}",
-              "--host", "suricata-sensor"]
-
-  # ---------------------------------------------------------------- TLS proxy
-  proxy:
-    image: nginx:alpine
-    depends_on:
-      - server
-    ports:
-      - "8443:443"
-    volumes:
-      - ./nginx/tls.crt:/etc/nginx/tls.crt:ro
-      - ./nginx/tls.key:/etc/nginx/tls.key:ro
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-
 volumes:
   fluxo-db-data:
   fluxo-logs:
-  suricata-logs:

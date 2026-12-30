@@ -13,8 +13,8 @@ How to talk about Fluxo honestly and with depth. Everything below is true of the
 | Fact | Value |
 |---|---|
 | Detection rules | 14, mapped to MITRE ATT&CK |
-| Detection scenarios | 36 (21 attack, 15 benign), recall 57% to 76% after tuning, benign flagged 40% to 33% |
-| Incident ranking | 7 simulated days: ranked first 6 of 6, 0 benign escalations |
+| Detection scenarios | 42 (24 attack, 18 benign), recall 50% to 79% after tuning, benign flagged 44% to 33% |
+| Incident ranking | 8 simulated days (7 attack, 1 benign): ranked first 7 of 7, 0 benign escalations |
 | Injection cases | 22 (33 tool calls): 0 ran without approval; 17 blocked, 9 reached the human, 7 read-only |
 | Redaction | 2 of 34 sensitive values leaked, both documented |
 | Tools | 13, in three tiers |
@@ -65,7 +65,7 @@ Start the evaluation harness earlier (it found real bugs), pin dependencies from
 | Don't say | Say instead |
 |---|---|
 | "Enterprise-grade" or "production-ready" | "lab-scale prototype built on industry patterns" |
-| "Detects 76% of attacks" | "detected 16 of 21 simulated attack scenarios; here are the 5 misses and why" |
+| "Detects 79% of attacks" | "detected 19 of 24 simulated attack scenarios; here are the 5 misses and why" |
 | "Immune to prompt injection" | "in 22 injection cases, assuming the model obeys the attacker, no action ran without human approval" |
 | "AI detects threats" | "rules detect; AI explains and the gate controls actions" |
 | "Fully private" | "local by default; cloud is opt-in, redacted, and the leak rate is measured" |
@@ -75,7 +75,7 @@ Start the evaluation harness earlier (it found real bugs), pin dependencies from
 
 - Built **Fluxo**, a local-first AI-assisted SOC prototype for Windows endpoints in Python: 14 detection rules mapped to MITRE ATT&CK (including Suricata IDS alerts), reputation enrichment (AbuseIPDB, VirusTotal), and correlation of alerts into scored, ranked incidents.
 - Designed a **policy gate for AI tool use** (allowlist, schema validation, human confirmation, PIN, tamper-evident audit log); across 22 prompt-injection cases (33 tool calls) with a fully compliant attacker model, no action ran without approval.
-- Built an **evaluation harness** (39 detection scenarios, 7 incident days, 22 injection cases, redaction leak test) with pinned results; tuning raised simulated-attack detection from 57% to 76%, with remaining gaps documented.
+- Built an **evaluation harness** (42 detection scenarios, 8 incident days, 22 injection cases, redaction leak test) with pinned results; tuning raised simulated-attack detection from 50% to 79%, with remaining gaps documented.
 - Added a **privacy-preserving cloud mode** that redacts IPs, names, paths and secrets before sending text to an LLM, and an **AI incident analyst** whose reports are validated against the incident evidence.
 
 ## Before you present it

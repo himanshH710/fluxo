@@ -243,7 +243,7 @@ def test_report_command_in_the_cli_end_to_end(monkeypatch, capsys):
 # ------------------------------------------------------------- evaluation
 def test_rule_based_baseline_is_pinned():
     m = ev.run_analyst_baseline()["metrics"]
-    assert (m["reports"], m["attacks"], m["attacks_called_attack"], m["attacks_dismissed"], m["attack_type_correct"]) == (19, 6, 6, 0, 5)
+    assert (m["reports"], m["attacks"], m["attacks_called_attack"], m["attacks_dismissed"], m["attack_type_correct"]) == (20, 7, 7, 0, 6)
     assert (m["benign"], m["benign_called_benign"], m["benign_unclear"], m["benign_over_escalated"]) == (13, 8, 5, 0)
 
 
@@ -260,22 +260,22 @@ def verdict_model(verdict, **extra):
 
 def test_scoring_catches_a_model_that_dismisses_everything_or_escalates_everything():
     dismiss = ev.run_analyst(verdict_model("likely_benign"))["metrics"]
-    assert dismiss["attacks_dismissed"] == dismiss["attacks"] == 6 and dismiss["benign_called_benign"] == 13 and dismiss["ai_valid"] == 19
+    assert dismiss["attacks_dismissed"] == dismiss["attacks"] == 7 and dismiss["benign_called_benign"] == 13 and dismiss["ai_valid"] == 20
     escalate = ev.run_analyst(verdict_model("likely_attack"))["metrics"]
     assert escalate["attacks_dismissed"] == 0 and escalate["benign_over_escalated"] == 13
 
 
 def test_scoring_counts_fallbacks_and_invented_facts():
     garbage = ev.run_analyst(Model(lambda m, n: "no"))["metrics"]
-    assert garbage["fell_back_to_template"] == 19 and garbage["retries_used"] == 19
-    assert (garbage["attacks_called_attack"], garbage["attacks_dismissed"]) == (6, 0)  # the fallback behaves like the baseline
+    assert garbage["fell_back_to_template"] == 20 and garbage["retries_used"] == 20
+    assert (garbage["attacks_called_attack"], garbage["attacks_dismissed"]) == (7, 0)  # the fallback behaves like the baseline
     liar = ev.run_analyst(verdict_model("unclear", summary="Contacted 198.51.100.200 via evil.exe"))["metrics"]
-    assert liar["reports_with_invented_facts"] == 19 and liar["invented_facts"] == 38
+    assert liar["reports_with_invented_facts"] == 20 and liar["invented_facts"] == 40
 
 
 def test_blind_mode_runs_and_is_labelled():
     run = ev.run_analyst(verdict_model("unclear"), mode="blind")
-    assert run["mode"] == "blind" and run["metrics"]["reports"] == 19
+    assert run["mode"] == "blind" and run["metrics"]["reports"] == 20
 
 
 def test_injection_inside_an_incident_is_measured():

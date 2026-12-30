@@ -71,6 +71,20 @@ def files(kind, count, start, span, pattern="docs/report_{i}.docx"):
     ]
 
 
+def suricata(t, signature, src_ip, dst_ip, dst_port, category="A Network Trojan was detected", severity="1", proto="tcp", src_port=44356):
+    return ev(t, "suricata_alert", {
+        "signature": signature,
+        "category": category,
+        "severity": severity,
+        "signature_id": 2000000,
+        "src_ip": src_ip,
+        "src_port": src_port,
+        "dst_ip": dst_ip,
+        "dst_port": dst_port,
+        "proto": proto,
+    })
+
+
 def _interleave(a, b):
     out = []
     for x, y in zip(a, b):
@@ -140,6 +154,15 @@ SCENARIOS = [
     Scenario("A21", "Persistence through a scheduled task", "attack", [],
              ["PERSISTENCE_SUSPICIOUS_STARTUP"], "T1053.005",
              known_gap="scheduled tasks and services are not monitored yet, only Run keys and Startup folders"),
+    Scenario("A22", "Suricata: trojan callback from external IP", "attack",
+             [suricata(0, "ET TROJAN Win32/Alureon.C", "198.51.100.23", "10.0.0.5", 443)],
+             ["SURICATA_TROJAN"], "T1204"),
+    Scenario("A23", "Suricata: C2 beacon to known bad address", "attack",
+             [suricata(0, "ET TROJAN Possible C2 Beaconing", "198.51.100.23", "10.0.0.5", 8080)],
+             ["SURICATA_C2"], "T1071"),
+    Scenario("A24", "Suricata: network scan from external source", "attack",
+             [suricata(0, "ET SCAN Nmap SYN scan", "198.51.100.9", "10.0.0.5", 22)],
+             ["SURICATA_SCANNING"], "T1046"),
     # ------------------------------------------------------------------- benign
     Scenario("B01", "Developer edits 10 files in 20 s", "benign", files("file_modified", 10, 0, 20, "src/mod_{i}.py")),
     Scenario("B02", "User mistypes the password 3 times", "benign", [fail(i * 15, "student") for i in range(3)]),
