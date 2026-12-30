@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard &bull; Fluxo{% endblock %}
+
+{% block content %}
+<div class="auto-refresh">
+  <span class="refresh-indicator"></span> Auto-refresh: 10s
+</div>
+
+<h1>Fluxo SOC Dashboard</h1>
+<p class="note">Real-time security operations overview. Data refreshes every 10 seconds.</p>
+
+<!-- KPI Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Incidents (7 days)</div>
+    <div class="stat-value p4">{{ incidents|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">P1 &mdash; Critical</div>
+    <div class="stat-value p1">{{ incidents|selectattr("priority", "equalto", "P1")|list|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">P2 &mdash; High</div>
+    <div class="stat-value p2">{{ incidents|selectattr("priority", "equalto", "P2")|list|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">P3 &mdash; Medium</div>
+    <div class="stat-value p3">{{ incidents|selectattr("priority", "equalto", "P3")|list|length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Open</div>
+    <div class="stat-value p2">{{ incidents|selectattr("status", "equalto", "open")|list|length }}</div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Incidents Over Time</h3>
+    <canvas id="incidentsChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <h3>Incident Priorities</h3>
+    <canvas id="prioritiesChart"></canvas>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="charts-row">
+  <div class="chart-card">
+    <h3>Alert Severity</h3>
+    <canvas id="severityChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <h3>MITRE Techniques</h3>
+    <canvas id="techniqueChart"></canvas>
+  </div>
+</div>
+
+<!-- Recent Alerts Ticker -->
+<div class="card">
+  <h3>Recent Alerts</h3>
+  <div class="alert-ticker" id="alertTicker">
+    <div class="ticker-loading">Loading alerts...</div>
+  </div>
+</div>
+
+<script src="/static/dashboard-charts.js"></script>
+<script>
+  // Fetch chart data from API
+  fetch('/api/chart/incidents-over-time')
+    .then(r => r.json())
+    .then(data => {
+      new Chart(document.getElementById('incidentsChart'), {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Alerts per day',
+            data: data.data,
+            borderColor: '#22d3ee',
+            backgroundColor: 'rgba(34, 211, 238, 0.1)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } },
+            x: { grid: { display: false }, ticks: { color: '#a1a1aa' } },
+          }
+        }
+      });
+    });
+
+  fetch('/api/chart/incident-priorities')
+    .then(r => r.json())
+    .then(data => {
+      new Chart(document.getElementById('prioritiesChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['P1 &mdash; Critical', 'P2 &mdash; High', 'P3 &mdash; Medium', 'P4 &mdash; Low'],
+          datasets: [{
+            data: [data.P1, data.P2, data.P3, data.P4],
+            backgroundColor: ['#ef4444', '#f97316', '#eab308', '#6b7280'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#a1a1aa', font: { size: 12 } } },
+          }
+        }
+      });
+    });
+
+  fetch('/api/chart/severity-distribution')
+    .then(r => r.json())
+    .then(data => {
+      new Chart(document.getElementById('severityChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Critical', 'High', 'Medium', 'Low'],
+          datasets: [{
+            label: 'Alerts',
+            data: [data.critical, data.high, data.medium, data.low],
+            backgroundColor: ['#ef4444', '#f97316', '#eab308', '#6b7280'],
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } },
+            x: { grid: { display: false }, ticks: { color: '#a1a1aa' } },
+          }
+        }
+      });
+    });
+
+  fetch('/api/chart/technique-distribution')
+    .then(r => r.json())
+    .then(data => {
+      new Chart(document.getElementById('techniqueChart'), {
+        type: 'bar',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Alerts',
+            data: data.data,
+            backgroundColor: 'rgba(34, 211, 238, 0.8)',
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } },
+            x: { grid: { display: false }, ticks: { color: '#a1a1aa' } },
+          }
+        }
+      });
+    });
+
+  // Recent alerts ticker
+  async function loadRecentAlerts() {
+    const res = await fetch('/api/chart/recent-alerts');
+    const alerts = await res.json();
+    const ticker = document.getElementById('alertTicker');
+    ticker.innerHTML = '';
+    if (alerts.length === 0) {
+      ticker.innerHTML = '<div class="ticker-empty">No recent alerts</div>';
+      return;
+    }
+    alerts.forEach(a => {
+      const el = document.createElement('div');
+      el.className = 'alert-row';
+      el.innerHTML = `
+        <span class="alert-time">${a.time}</span>
+        <span class="alert-sev sev-${a.severity}">${a.severity}</span>
+        <span class="alert-rule">${a.rule}</span>
+        <span class="alert-host">${a.host}</span>
+        <span class="alert-summary">${a.summary}</span>
+      `;
+      ticker.appendChild(el);
+    });
+  }
+  loadRecentAlerts();
+  setInterval(loadRecentAlerts, 10000);
+</script>
+{% endblock %}

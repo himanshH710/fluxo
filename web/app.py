@@ -9,13 +9,15 @@ Authentication: same bearer tokens as the ingest API. Paste your agent token
 on the login page; it's stored in a session cookie and sent with every request.
 """
 
+import json
 import secrets
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import jinja2
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -23,7 +25,7 @@ from starlette.status import HTTP_303_SEE_OTHER
 
 from core.detection.incidents import current_incidents, incident_detail
 from core.playbooks import find_matching_playbooks, load_playbooks, run_playbook
-from core.store.db import get_actions
+from core.store.db import get_actions, get_alerts
 from policy.audit import AuditLog
 from policy.gate import PolicyGate, TIER_RULES
 from server.auth import Agent, authenticate, hash_token
@@ -113,8 +115,17 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ pages
     @app.get("/", response_class=HTMLResponse)
-    def root(request: Request):
-        return RedirectResponse("/login", status_code=HTTP_303_SEE_OTHER)
+    def root(request: Request, agent=Depends(require_agent)):
+        """Dashboard overview with charts and key metrics."""
+        incidents = current_incidents(days=7)
+        alerts = get_alerts(limit=100)
+        return render_template(
+            "dashboard.html",
+            request=request,
+            incidents=incidents,
+            alerts=alerts,
+            agent=agent,
+        )
 
     @app.get("/incidents", response_class=HTMLResponse)
     def incidents_page(
@@ -213,6 +224,91 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
             results=results,
             agent=agent,
         )
+
+    # ------------------------------------------------------------------ chart data API
+    @app.get("/api/chart/severity-distribution", response_class=JSONResponse)
+    def chart_severity_distribution(agent=Depends(require_agent)):
+        """Alert count by severity for the last 7 days."""
+        rows = get_alerts(limit=500)
+        counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+        for r in rows:
+            sev = r["severity"]
+            if sev in counts:
+                counts[sev] += 1
+        return JSONResponse(content=counts)
+
+    @app.get("/api/chart/incidents-over-time", response_class=JSONResponse)
+    def chart_incidents_over_time(agent=Depends(require_agent)):
+        """Alert count per day for the last 7 days."""
+        now = datetime.now(timezone.utc)
+        rows = get_alerts(limit=500)
+        daily = {}
+        for i in range(7):
+            day = (now - timedelta(days=6 - i)).strftime("%Y-%m-%d")
+            daily[day] = 0
+        for r in rows:
+            day = datetime.fromtimestamp(r["ts"], tz=timezone.utc).strftime("%Y-%m-%d")
+            if day in daily:
+                daily[day] += 1
+        return JSONResponse(content={
+            "labels": list(daily.keys()),
+            "data": list(daily.values()),
+        })
+
+    @app.get("/api/chart/technique-distribution", response_class=JSONResponse)
+    def chart_technique_distribution(agent=Depends(require_agent)):
+        """Alert count by MITRE technique."""
+        rows = get_alerts(limit=500)
+        techniques = {}
+        for r in rows:
+            mitre = r.get("mitre")
+            if mitre:
+                techniques[mitre] = techniques.get(mitre, 0) + 1
+        # Sort by count desc, take top 10
+        sorted_tech = sorted(techniques.items(), key=lambda x: x[1], reverse=True)[:10]
+        return JSONResponse(content={
+            "labels": [t[0] for t in sorted_tech],
+            "data": [t[1] for t in sorted_tech],
+        })
+
+    @app.get("/api/chart/source-distribution", response_class=JSONResponse)
+    def chart_source_distribution(agent=Depends(require_agent)):
+        """Alert count by source (from incident linking)."""
+        incidents = current_incidents(days=7)
+        sources = {}
+        for inc in incidents:
+            for s in inc.get("sources", []):
+                sources[s] = sources.get(s, 0) + 1
+        if not sources:
+            sources = {"agent": len(incidents)}
+        return JSONResponse(content=sources)
+
+    @app.get("/api/chart/recent-alerts", response_class=JSONResponse)
+    def chart_recent_alerts(agent=Depends(require_agent)):
+        """Most recent 10 alerts for the live ticker."""
+        rows = get_alerts(limit=10)
+        result = []
+        for r in rows:
+            result.append({
+                "id": r["id"],
+                "time": datetime.fromtimestamp(r["ts"], tz=timezone.utc).strftime("%H:%M:%S"),
+                "severity": r["severity"],
+                "rule": r["rule"],
+                "host": r["host"],
+                "summary": r["summary"][:80],
+            })
+        return JSONResponse(content=result)
+
+    @app.get("/api/chart/incident-priorities", response_class=JSONResponse)
+    def chart_incident_priorities(agent=Depends(require_agent)):
+        """Incident count by priority."""
+        incidents = current_incidents(days=7)
+        counts = {"P1": 0, "P2": 0, "P3": 0, "P4": 0}
+        for inc in incidents:
+            p = inc.get("priority", "P4")
+            if p in counts:
+                counts[p] += 1
+        return JSONResponse(content=counts)
 
     # ------------------------------------------------------------------ action approval
     @app.post("/actions/{tool}/confirm", response_class=HTMLResponse)

@@ -214,3 +214,150 @@ tr:hover { background: var(--glass); }
 .footer-links {
   display: flex; gap: 20px; color: var(--muted); font-size: 0.8rem;
 }
+
+/* Dashboard layout */
+.charts-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.chart-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-card h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+}
+
+/* Alert ticker */
+.alert-ticker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.alert-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+  min-width: 60px;
+}
+
+.alert-sev {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 70px;
+  text-align: center;
+}
+.alert-sev.critical { background: var(--p1-dim); color: var(--p1); }
+.alert-sev.high { background: var(--p2-dim); color: var(--p2); }
+.alert-sev.medium { background: var(--p3-dim); color: var(--p3); }
+.alert-sev.low { background: var(--p4-dim); color: var(--p4); }
+
+.alert-rule {
+  font-weight: 600;
+  color: var(--text);
+  min-width: 140px;
+}
+
+.alert-host {
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 100px;
+}
+
+.alert-summary {
+  color: var(--text);
+  font-size: 0.85rem;
+  flex: 1;
+}
+
+.ticker-loading, .ticker-empty {
+  color: var(--muted);
+  font-style: italic;
+  padding: 20px;
+  text-align: center;
+}
+
+/* Stat card enhancements */
+.stat-card {
+  background: linear-gradient(135deg, var(--panel), var(--panel-2));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+}
+.stat-card:nth-child(2)::before { background: var(--p1); }
+.stat-card:nth-child(3)::before { background: var(--p2); }
+.stat-card:nth-child(4)::before { background: var(--p3); }
+.stat-card:nth-child(5)::before { background: var(--success); }
+
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Auto-refresh indicator */
+.auto-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+/* Incident table row highlighting for P1 */
+tr.alert-pulse td.pri.p1 {
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .charts-row {
+    grid-template-columns: 1fr;
+  }
+  .container {
+    padding: 16px;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
