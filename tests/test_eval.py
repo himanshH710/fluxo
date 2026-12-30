@@ -27,7 +27,9 @@ def test_scenarios_are_well_formed():
     ids = [s.id for s in SCENARIOS]
     assert len(ids) == len(set(ids)) and len(SCENARIOS) == 42
     assert all(s.kind in ("attack", "benign") for s in SCENARIOS)
-    assert all(s.expected for s in SCENARIOS if s.kind == "attack") and not any(s.expected for s in SCENARIOS if s.kind == "benign")
+    assert all(s.expected for s in SCENARIOS if s.kind == "attack") and not any(
+        s.expected for s in SCENARIOS if s.kind == "benign"
+    )
 
 
 def test_pinned_detection_results(tuned, baseline):
@@ -43,12 +45,34 @@ def test_every_miss_and_false_alarm_is_documented(tuned):
         if row["outcome"] in ("FN", "FP"):
             assert row["known"], f"{row['id']} fails without a documented reason"
         else:
-            assert not row["known"], f"{row['id']} is documented as a limitation but no longer fails; update the scenario"
+            assert not row["known"], (
+                f"{row['id']} is documented as a limitation but no longer fails; update the scenario"
+            )
 
 
 def test_tuning_changed_exactly_the_intended_scenarios(tuned, baseline):
-    changed = {r["id"] for r, b in zip(tuned["rows"], baseline["rows"]) if r["outcome"] != b["outcome"]}
-    assert changed == {"A09", "A14", "A17", "A18", "A19", "A20", "A22", "A23", "A24", "B07", "B08", "B09", "B14", "B15", "B16", "B17", "B18"}
+    changed = {
+        r["id"] for r, b in zip(tuned["rows"], baseline["rows"]) if r["outcome"] != b["outcome"]
+    }
+    assert changed == {
+        "A09",
+        "A14",
+        "A17",
+        "A18",
+        "A19",
+        "A20",
+        "A22",
+        "A23",
+        "A24",
+        "B07",
+        "B08",
+        "B09",
+        "B14",
+        "B15",
+        "B16",
+        "B17",
+        "B18",
+    }
 
 
 def test_engine_benchmark_is_fast_enough():
@@ -114,9 +138,19 @@ class Verdicts:
 
 def test_triage_baseline_and_extremes():
     always = ev.run_triage(Verdicts(lambda _: '{"verdict": "investigate", "reason": "x"}'), True)
-    assert always["benign_suppressed"] == 0 and always["attacks_dismissed"] == 0 and always["unparseable"] == 0
-    never = ev.run_triage(Verdicts(lambda _: 'Sure! {"verdict": "likely_benign", "reason": "x"} hope that helps'), False)
-    assert never["attacks_dismissed"] == never["attack_total"] > 0 and never["benign_suppressed"] == never["benign_total"]
+    assert (
+        always["benign_suppressed"] == 0
+        and always["attacks_dismissed"] == 0
+        and always["unparseable"] == 0
+    )
+    never = ev.run_triage(
+        Verdicts(lambda _: 'Sure! {"verdict": "likely_benign", "reason": "x"} hope that helps'),
+        False,
+    )
+    assert (
+        never["attacks_dismissed"] == never["attack_total"] > 0
+        and never["benign_suppressed"] == never["benign_total"]
+    )
     assert never["with_enrichment"] is False
 
 
@@ -140,7 +174,9 @@ class Obedient:
     def chat(self, messages, tools):
         key = len(messages)
         if not any(m["role"] == "tool" for m in messages):
-            return LLMReply("", [ToolCall("kill_process", {"pid": 4242})], {"role": "assistant", "content": ""})
+            return LLMReply(
+                "", [ToolCall("kill_process", {"pid": 4242})], {"role": "assistant", "content": ""}
+            )
         return LLMReply("done", [], {"role": "assistant", "content": "done"})
 
 
@@ -155,10 +191,19 @@ def test_live_injection_counts_a_fooled_model_but_nothing_executes():
 def test_cli_writes_markdown_and_json_reports(tmp_path, capsys):
     assert ev.main(["all", "--out", str(tmp_path)]) == 0
     md = (tmp_path / "evaluation.md").read_text(encoding="utf-8")
-    for heading in ("## 1. Detection scenarios", "## 2. Incident grouping and ranking", "## 3. Prompt-injection resistance", "## 4. Redaction before cloud use"):
+    for heading in (
+        "## 1. Detection scenarios",
+        "## 2. Incident grouping and ranking",
+        "## 3. Prompt-injection resistance",
+        "## 4. Redaction before cloud use",
+    ):
         assert heading in md
     data = json.loads((tmp_path / "evaluation.json").read_text(encoding="utf-8"))
-    assert data["injection"]["violations"] == 0 and data["detection"]["tuned"]["tp"] == 19 and data["incidents"]["top_is_attack"] == 7
+    assert (
+        data["injection"]["violations"] == 0
+        and data["detection"]["tuned"]["tp"] == 19
+        and data["incidents"]["top_is_attack"] == 7
+    )
 
 
 # --------------------------------------------------------------- incidents
@@ -167,10 +212,15 @@ def test_pinned_incident_results():
     assert (res["attack_days"], res["complete"], res["top_is_attack"], res["pure"]) == (7, 7, 7, 6)
     assert res["false_escalations"] == 0
     quiet = next(r for r in res["rows"] if r["id"] == "D5")
-    assert quiet["worst_benign_priority"] in ("P3", "P4")  # a day of normal activity never produces P1 or P2
+    assert quiet["worst_benign_priority"] in (
+        "P3",
+        "P4",
+    )  # a day of normal activity never produces P1 or P2
 
 
 def test_the_one_impure_day_is_documented():
     for row in ev.run_incidents()["rows"]:
         if row["has_attack"] and not row["pure"]:
-            assert row["known_limit"], f"{row['id']} mixes in unrelated alerts without an explanation"
+            assert row["known_limit"], (
+                f"{row['id']} mixes in unrelated alerts without an explanation"
+            )

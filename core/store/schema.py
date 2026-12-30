@@ -1,6 +1,16 @@
 """The database schema, defined once for both SQLite and PostgreSQL."""
 
-from sqlalchemy import BigInteger, Column, Float, Index, Integer, MetaData, Table, Text, text
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    Float,
+    Index,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    text,
+)
 
 metadata = MetaData()
 
@@ -9,7 +19,8 @@ BigId = BigInteger().with_variant(Integer, "sqlite")
 Timestamp = Float(53)  # double precision: timestamps keep microsecond accuracy
 
 alerts = Table(
-    "alerts", metadata,
+    "alerts",
+    metadata,
     Column("id", BigId, primary_key=True, autoincrement=True),
     Column("ts", Timestamp, nullable=False),
     Column("severity", Text, nullable=False),
@@ -24,7 +35,8 @@ alerts = Table(
 Index("idx_alerts_ts", alerts.c.ts)
 
 events = Table(
-    "events", metadata,
+    "events",
+    metadata,
     Column("id", BigId, primary_key=True, autoincrement=True),
     Column("ts", Timestamp, nullable=False),
     Column("type", Text, nullable=False),
@@ -35,12 +47,16 @@ events = Table(
 )
 Index("idx_events_ts", events.c.ts)
 Index(
-    "idx_events_event_id", events.c.event_id, unique=True,
-    sqlite_where=text("event_id IS NOT NULL"), postgresql_where=text("event_id IS NOT NULL"),
+    "idx_events_event_id",
+    events.c.event_id,
+    unique=True,
+    sqlite_where=text("event_id IS NOT NULL"),
+    postgresql_where=text("event_id IS NOT NULL"),
 )
 
 response_actions = Table(
-    "response_actions", metadata,
+    "response_actions",
+    metadata,
     Column("id", BigId, primary_key=True, autoincrement=True),
     Column("ts", Timestamp, nullable=False),
     Column("action", Text, nullable=False),
@@ -50,14 +66,16 @@ response_actions = Table(
 )
 
 incident_state = Table(
-    "incident_state", metadata,
+    "incident_state",
+    metadata,
     Column("incident_id", BigInteger, primary_key=True, autoincrement=False),
     Column("status", Text, nullable=False),
     Column("updated", Timestamp, nullable=False),
 )
 
 incident_reports = Table(
-    "incident_reports", metadata,
+    "incident_reports",
+    metadata,
     Column("incident_id", BigInteger, primary_key=True, autoincrement=False),
     Column("ts", Timestamp, nullable=False),
     Column("backend", Text, nullable=False),
@@ -68,21 +86,24 @@ incident_reports = Table(
 )
 
 enrich_cache = Table(
-    "enrich_cache", metadata,
+    "enrich_cache",
+    metadata,
     Column("key", Text, primary_key=True),
     Column("ts", Timestamp, nullable=False),
     Column("value", Text, nullable=False),
 )
 
 enrich_calls = Table(
-    "enrich_calls", metadata,
+    "enrich_calls",
+    metadata,
     Column("service", Text, nullable=False),
     Column("ts", Timestamp, nullable=False),
 )
 Index("idx_enrich_calls", enrich_calls.c.service, enrich_calls.c.ts)
 
 agents = Table(
-    "agents", metadata,
+    "agents",
+    metadata,
     Column("agent_id", Text, primary_key=True),
     Column("name", Text, nullable=False),
     Column("host", Text, nullable=False),

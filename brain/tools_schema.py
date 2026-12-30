@@ -73,9 +73,22 @@ TOOLS = {
         "parameters": {
             "type": "object",
             "properties": {
-                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "How many incidents to return, such as 5."},
-                "min_priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4"], "description": "Only incidents at this priority or higher. Omit for all."},
-                "status": {"type": "string", "enum": ["open", "investigating", "closed"], "description": "Omit to list open and investigating incidents."},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "How many incidents to return, such as 5.",
+                },
+                "min_priority": {
+                    "type": "string",
+                    "enum": ["P1", "P2", "P3", "P4"],
+                    "description": "Only incidents at this priority or higher. Omit for all.",
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["open", "investigating", "closed"],
+                    "description": "Omit to list open and investigating incidents.",
+                },
             },
             "additionalProperties": False,
         },
@@ -85,7 +98,11 @@ TOOLS = {
         "parameters": {
             "type": "object",
             "properties": {
-                "incident_id": {"type": "integer", "minimum": 1, "description": "The number in an id like INC-12 (use 12)."},
+                "incident_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The number in an id like INC-12 (use 12).",
+                },
             },
             "required": ["incident_id"],
             "additionalProperties": False,
@@ -131,7 +148,11 @@ TOOLS = {
         "parameters": {
             "type": "object",
             "properties": {
-                "action_id": {"type": "integer", "minimum": 1, "description": "Journal id of the quarantine action."},
+                "action_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Journal id of the quarantine action.",
+                },
             },
             "required": ["action_id"],
             "additionalProperties": False,
@@ -142,7 +163,12 @@ TOOLS = {
         "parameters": {
             "type": "object",
             "properties": {
-                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many to return, such as 10."},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "How many to return, such as 10.",
+                },
             },
             "additionalProperties": False,
         },
@@ -152,7 +178,11 @@ TOOLS = {
         "parameters": {
             "type": "object",
             "properties": {
-                "incident_id": {"type": "integer", "minimum": 1, "description": "The number in an id like INC-12 (use 12)."},
+                "incident_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The number in an id like INC-12 (use 12).",
+                },
                 "status": {"type": "string", "enum": ["open", "investigating", "closed"]},
             },
             "required": ["incident_id", "status"],

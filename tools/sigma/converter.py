@@ -106,7 +106,7 @@ def _extract_mitre(tags: list[str]) -> tuple[str | None, str | None]:
     for tag in tags:
         if not tag.startswith(MITRE_PREFIX):
             continue
-        value = tag[len(MITRE_PREFIX):]
+        value = tag[len(MITRE_PREFIX) :]
         # Technique tags start with 't' followed by digits: attack.t1059.001
         if value.startswith("t") and value[1:].replace(".", "").isdigit():
             mitre = "T" + value[1:].upper()
@@ -117,12 +117,17 @@ def _extract_mitre(tags: list[str]) -> tuple[str | None, str | None]:
 
 
 _MITRE_TO_TACTIC = {
-    "T1059": "execution", "T1059.001": "execution",
-    "T1001": "credential-access", "T1110": "credential-access",
+    "T1059": "execution",
+    "T1059.001": "execution",
+    "T1001": "credential-access",
+    "T1110": "credential-access",
     "T1110.003": "credential-access",
-    "T1071": "command-and-control", "T1046": "initial-access",
-    "T1486": "impact", "T1204": "execution",
-    "T1547": "persistence", "T1091": "initial-access",
+    "T1071": "command-and-control",
+    "T1046": "initial-access",
+    "T1486": "impact",
+    "T1204": "execution",
+    "T1547": "persistence",
+    "T1091": "initial-access",
     "T1571": "command-and-control",
 }
 
@@ -148,11 +153,13 @@ def _selection_to_where(selection: dict, event_type: str) -> list[dict]:
         else:
             values = [value]
 
-        conditions.append({
-            "field": fluxo_field,
-            "op": op,
-            "value": values,
-        })
+        conditions.append(
+            {
+                "field": fluxo_field,
+                "op": op,
+                "value": values,
+            }
+        )
     return conditions
 
 
@@ -187,7 +194,9 @@ def convert(sigma: dict, rule_id_prefix: str = "SIGMA") -> dict | None:
         return None
 
     # Build a Fluxo rule ID from the title
-    rule_id = re.sub(r"[^A-Z0-9]", "", title.upper()) or f"{rule_id_prefix}_{abs(hash(title)) % 10000}"
+    rule_id = (
+        re.sub(r"[^A-Z0-9]", "", title.upper()) or f"{rule_id_prefix}_{abs(hash(title)) % 10000}"
+    )
 
     where = _selection_to_where(selection, event_type)
 
@@ -234,8 +243,9 @@ def convert_file(path: str, rule_id_prefix: str = "SIGMA") -> list[dict]:
 def convert_dir(directory: str, rule_id_prefix: str = "SIGMA") -> list[dict]:
     """Convert all Sigma YAML files in a directory."""
     results = []
-    for path in sorted(glob.glob(str(Path(directory) / "*.yml"))) + \
-                 sorted(glob.glob(str(Path(directory) / "*.yaml"))):
+    for path in sorted(glob.glob(str(Path(directory) / "*.yml"))) + sorted(
+        glob.glob(str(Path(directory) / "*.yaml"))
+    ):
         results.extend(convert_file(path, rule_id_prefix))
     return results
 

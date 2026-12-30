@@ -8,8 +8,7 @@ Runs on Linux (WSL2 or native); no-op on Windows.
 
 import json
 import os
-import sys
-from datetime import datetime, timezone
+from datetime import datetime
 
 from agent.events import make_event
 

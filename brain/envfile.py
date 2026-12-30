@@ -31,6 +31,7 @@ def looks_like_placeholder(value: str) -> bool:
 def placeholder_keys() -> list[str]:
     """Names of *_API_KEY variables that still hold placeholder text."""
     return sorted(
-        name for name, value in os.environ.items()
+        name
+        for name, value in os.environ.items()
         if name.endswith("_API_KEY") and value and looks_like_placeholder(value)
     )

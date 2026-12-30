@@ -1,5 +1,9 @@
 # Fluxo
 
+[![CI](https://github.com/himanshH710/fluxo/actions/workflows/tests.yml/badge.svg)](https://github.com/himanshH710/fluxo/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
+
 **A local-first, AI-assisted security operations assistant for Windows endpoints.**
 Fluxo watches a machine for suspicious activity, groups alerts into prioritized incidents, explains them in plain language, and carries out response actions only with human approval. It also measures its own detection accuracy and its resistance to prompt injection.
 
@@ -199,7 +203,16 @@ scripts/      repository checks (for example, a secrets scan)
 
 ## Roadmap
 
-Move from one machine to a small platform. Done: normalized event schema, an authenticated ingest API, and storage on SQLite or PostgreSQL with migrations. Next: Docker Compose with a TLS proxy, more log sources (Linux, Suricata, web server), Sigma rule import, a web dashboard, playbooks with approval and rollback, and CI with security scans.
+| Phase | Focus | Status |
+|-------|-------|--------|
+| Month 1 | Platform foundation: normalized event schema, authenticated ingest API, SQLite/PostgreSQL storage, Alembic migrations | ✅ Done |
+| Month 2 | Multi-source lab: Linux agent, Suricata IDS, Sigma rule import, multi-source correlation | ✅ Done |
+| Month 3 | Cross-host incident correlation, scoring, multi-source detection | ✅ Done |
+| Month 4 | AI analyst: local vs cloud comparison, privacy-preserving cloud mode | ✅ Done |
+| Month 5 | SOAR + dashboard: web UI, playbooks, notification webhooks (Telegram/Slack) | ✅ Done |
+| Month 6 | Ship it: CI pipeline, security scans, load tests, docs polish | 🚧 In progress |
+
+## Known limitations
 
 ## Responsible use
 

@@ -16,9 +16,10 @@ import hmac
 import ipaddress
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import yaml
 from jsonschema import ValidationError, validate
@@ -58,9 +59,7 @@ def _check_pin(pin: str) -> bool:
         return False
     salt_hex, digest_hex = stored.split("$", 1)
     try:
-        digest = hashlib.scrypt(
-            pin.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1
-        )
+        digest = hashlib.scrypt(pin.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1)
         return hmac.compare_digest(digest.hex(), digest_hex)
     except ValueError:
         return False
@@ -81,8 +80,7 @@ def _load_policy() -> dict:
     tiers = raw["tools"]
     if set(tiers) != set(TOOLS):
         raise RuntimeError(
-            "allowlist.yaml and tools_schema.py are out of sync: "
-            f"{sorted(set(tiers) ^ set(TOOLS))}"
+            f"allowlist.yaml and tools_schema.py are out of sync: {sorted(set(tiers) ^ set(TOOLS))}"
         )
     unknown = {t for t in tiers.values() if t not in TIER_RULES}
     if unknown:
@@ -108,7 +106,9 @@ class PolicyGate:
         self.tiers: dict[str, str] = self.policy["tools"]
         self.quarantine_roots = load_quarantine_roots(self.policy)
         self.audit = audit or AuditLog()
-        self.describers = describers or {}  # tool -> function(**args) -> extra text for the confirm prompt
+        self.describers = (
+            describers or {}
+        )  # tool -> function(**args) -> extra text for the confirm prompt
         self._pin_failures = 0
         self._locked_until = 0.0
 
@@ -145,9 +145,7 @@ class PolicyGate:
             if not ip.is_global:
                 return "refusing to block a private, loopback or reserved address"
             protected = DEFAULT_PROTECTED_IPS | {
-                x.strip()
-                for x in os.getenv("FLUXO_PROTECTED_IPS", "").split(",")
-                if x.strip()
+                x.strip() for x in os.getenv("FLUXO_PROTECTED_IPS", "").split(",") if x.strip()
             }
             if str(ip) in protected:
                 return "that IP is on the protected list"
@@ -188,8 +186,13 @@ class PolicyGate:
         """
         decision = self.evaluate(tool, args)
         self.audit.log(
-            "requested", tool=tool, args=args, origin=origin,
-            allowed=decision.allowed, tier=decision.tier, reason=decision.reason,
+            "requested",
+            tool=tool,
+            args=args,
+            origin=origin,
+            allowed=decision.allowed,
+            tier=decision.tier,
+            reason=decision.reason,
         )
         if not decision.allowed:
             return {"status": "denied", "reason": decision.reason}

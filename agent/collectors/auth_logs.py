@@ -4,11 +4,19 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from agent.events import make_event
 
-QUERY = ["wevtutil", "qe", "Security", "/q:*[System[(EventID=4625)]]", "/c:100", "/rd:true", "/f:xml"]
+QUERY = [
+    "wevtutil",
+    "qe",
+    "Security",
+    "/q:*[System[(EventID=4625)]]",
+    "/c:100",
+    "/rd:true",
+    "/f:xml",
+]
 _TIME = re.compile(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z")
 
 
@@ -21,7 +29,7 @@ def _parse_time(text: str) -> float | None:
     if not m:
         return None
     micro = int((m.group(3) or "0")[:6].ljust(6, "0"))
-    dt = datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}").replace(microsecond=micro, tzinfo=timezone.utc)
+    dt = datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}").replace(microsecond=micro, tzinfo=UTC)
     return dt.timestamp()
 
 
@@ -54,7 +62,9 @@ def parse_failed_logons(xml_text: str) -> list[dict]:
 
 
 def _default_runner():
-    return subprocess.run(QUERY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    return subprocess.run(
+        QUERY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
+    )
 
 
 class FailedLogonCollector:

@@ -15,8 +15,8 @@ Usage:
 
 import json
 import os
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from urllib.error import URLError, HTTPError
 
 
 def _post(url: str, payload: dict, timeout: int = 10) -> tuple[bool, str]:
@@ -79,7 +79,10 @@ def notify_incident(inc: dict) -> list[tuple[str, bool, str]]:
 
     tg_url = _telegram_url()
     if tg_url:
-        ok, msg = _post(tg_url, {"chat_id": os.getenv("TELEGRAM_CHAT_ID", ""), "text": text, "parse_mode": "Markdown"})
+        ok, msg = _post(
+            tg_url,
+            {"chat_id": os.getenv("TELEGRAM_CHAT_ID", ""), "text": text, "parse_mode": "Markdown"},
+        )
         results.append(("telegram", ok, msg))
 
     slack_url = _slack_url()

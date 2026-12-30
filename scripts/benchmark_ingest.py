@@ -29,18 +29,41 @@ def run(events: int, batch: int) -> dict:
     if not os.getenv("FLUXO_DB_URL"):
         os.environ["FLUXO_DB"] = str(tmp / "bench.db")
     db.dispose_engines()
-    client = TestClient(create_app(ServerConfig(audit_path=tmp / "audit.jsonl", requests_per_minute=10**9, max_events=max(batch, 500))))
+    client = TestClient(
+        create_app(
+            ServerConfig(
+                audit_path=tmp / "audit.jsonl",
+                requests_per_minute=10**9,
+                max_events=max(batch, 500),
+            )
+        )
+    )
     _, token = auth.register_agent("bench", "BENCH-PC", ("ingest", "read"))
     headers = {"Authorization": f"Bearer {token}"}
 
     now = time.time()
-    payload = [to_normalized({"ts": now - events * 0.01 + i * 0.01, "type": "file_modified", "host": "BENCH-PC",
-                              "data": {"root": "D:/data", "path": f"folder{i % 500}/file_{i}.txt", "sha256": None}}) for i in range(events)]
+    payload = [
+        to_normalized(
+            {
+                "ts": now - events * 0.01 + i * 0.01,
+                "type": "file_modified",
+                "host": "BENCH-PC",
+                "data": {
+                    "root": "D:/data",
+                    "path": f"folder{i % 500}/file_{i}.txt",
+                    "sha256": None,
+                },
+            }
+        )
+        for i in range(events)
+    ]
     latencies, alerts, accepted = [], 0, 0
     start = time.perf_counter()
     for i in range(0, events, batch):
         t0 = time.perf_counter()
-        response = client.post("/v1/events", json={"events": payload[i:i + batch]}, headers=headers)
+        response = client.post(
+            "/v1/events", json={"events": payload[i : i + batch]}, headers=headers
+        )
         latencies.append(time.perf_counter() - t0)
         body = response.json()
         accepted += body["accepted"]
@@ -48,9 +71,15 @@ def run(events: int, batch: int) -> dict:
     elapsed = time.perf_counter() - start
     latencies.sort()
     return {
-        "database": db.backend_name(), "events": events, "batch": batch, "accepted": accepted, "alerts_created": alerts,
-        "seconds": elapsed, "events_per_second": events / elapsed,
-        "batch_p50_ms": statistics.median(latencies) * 1000, "batch_p95_ms": latencies[int(len(latencies) * 0.95) - 1] * 1000,
+        "database": db.backend_name(),
+        "events": events,
+        "batch": batch,
+        "accepted": accepted,
+        "alerts_created": alerts,
+        "seconds": elapsed,
+        "events_per_second": events / elapsed,
+        "batch_p50_ms": statistics.median(latencies) * 1000,
+        "batch_p95_ms": latencies[int(len(latencies) * 0.95) - 1] * 1000,
     }
 
 
@@ -63,7 +92,9 @@ def main(argv=None) -> int:
     print(f"database: {r['database']}   events: {r['events']:,}   batch size: {r['batch']}")
     print(f"accepted {r['accepted']:,}, alerts raised {r['alerts_created']}")
     print(f"throughput: {r['events_per_second']:,.0f} events/second  ({r['seconds']:.1f} s total)")
-    print(f"per batch: median {r['batch_p50_ms']:.0f} ms, 95th percentile {r['batch_p95_ms']:.0f} ms")
+    print(
+        f"per batch: median {r['batch_p50_ms']:.0f} ms, 95th percentile {r['batch_p95_ms']:.0f} ms"
+    )
     return 0
 
 

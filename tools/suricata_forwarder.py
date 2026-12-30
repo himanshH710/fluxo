@@ -9,7 +9,6 @@ Usage:
 """
 
 import argparse
-import sys
 import time
 
 from agent.collectors.suricata import SuricataCollector
@@ -26,8 +25,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     collector = SuricataCollector(args.host, args.eve)
-    transport = Transport(args.server, args.token, "/tmp/suricata_spool.jsonl",
-                          allow_insecure=True, warn=print)
+    transport = Transport(
+        args.server, args.token, "/tmp/suricata_spool.jsonl", allow_insecure=True, warn=print
+    )
 
     print(f"Suricata forwarder: {args.eve} -> {args.server} (host={args.host})")
     try:
@@ -36,8 +36,10 @@ def main(argv=None) -> int:
             if events:
                 transport.enqueue(events)
                 result = transport.flush()
-                print(f"[{time.strftime('%H:%M:%S')}] forwarded {len(events)} alert(s), "
-                      f"status={result['status']}")
+                print(
+                    f"[{time.strftime('%H:%M:%S')}] forwarded {len(events)} alert(s), "
+                    f"status={result['status']}"
+                )
             time.sleep(args.interval)
     except KeyboardInterrupt:
         print("\nForwarder stopped.")

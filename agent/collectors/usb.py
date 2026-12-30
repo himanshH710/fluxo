@@ -11,7 +11,9 @@ def _default_lister() -> list[dict]:
         opts = (part.opts or "").lower()
         mount = part.mountpoint or ""
         if "removable" in opts or mount.startswith(("/media/", "/run/media/")):
-            drives.append({"device": part.device, "mountpoint": mount, "fstype": part.fstype or "?"})
+            drives.append(
+                {"device": part.device, "mountpoint": mount, "fstype": part.fstype or "?"}
+            )
     return drives
 
 
@@ -27,7 +29,9 @@ class UsbCollector:
             self._seen = set(current)
             return []
         events = [
-            make_event("usb_device_new", self.host, {"mountpoint": d["mountpoint"], "fstype": d["fstype"]})
+            make_event(
+                "usb_device_new", self.host, {"mountpoint": d["mountpoint"], "fstype": d["fstype"]}
+            )
             for device, d in sorted(current.items())
             if device not in self._seen
         ]

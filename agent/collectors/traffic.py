@@ -18,11 +18,22 @@ def _default_counter() -> int:
 
 
 class OutboundVolumeCollector:
-    def __init__(self, host: str, counter=None, clock=time.monotonic, min_bytes: int | None = None, factor: float = 8.0):
+    def __init__(
+        self,
+        host: str,
+        counter=None,
+        clock=time.monotonic,
+        min_bytes: int | None = None,
+        factor: float = 8.0,
+    ):
         self.host = host
         self._counter = counter or _default_counter
         self._clock = clock
-        self.min_bytes = min_bytes if min_bytes is not None else int(float(os.getenv("FLUXO_EXFIL_MIN_MB", "50")) * 1024 * 1024)
+        self.min_bytes = (
+            min_bytes
+            if min_bytes is not None
+            else int(float(os.getenv("FLUXO_EXFIL_MIN_MB", "50")) * 1024 * 1024)
+        )
         self.factor = factor
         self._last_total: int | None = None
         self._last_time = 0.0
@@ -30,7 +41,9 @@ class OutboundVolumeCollector:
 
     def poll(self) -> list[dict]:
         total, now = self._counter(), self._clock()
-        if self._last_total is None or total < self._last_total:  # first poll, or counters were reset
+        if (
+            self._last_total is None or total < self._last_total
+        ):  # first poll, or counters were reset
             self._last_total, self._last_time = total, now
             return []
         delta, seconds = total - self._last_total, max(now - self._last_time, 0.5)
@@ -42,10 +55,13 @@ class OutboundVolumeCollector:
         if delta >= self.min_bytes and rate >= self.factor * floor:
             events.append(
                 make_event(
-                    "outbound_spike", self.host,
+                    "outbound_spike",
+                    self.host,
                     {
-                        "mb_sent": round(delta / 1e6, 1), "seconds": round(seconds, 1),
-                        "mbps": round(rate * 8 / 1e6, 2), "baseline_mbps": round(self._baseline * 8 / 1e6, 3),
+                        "mb_sent": round(delta / 1e6, 1),
+                        "seconds": round(seconds, 1),
+                        "mbps": round(rate * 8 / 1e6, 2),
+                        "baseline_mbps": round(self._baseline * 8 / 1e6, 3),
                     },
                 )
             )

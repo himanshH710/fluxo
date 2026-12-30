@@ -25,9 +25,12 @@ def coerce_args(tool: str, args: dict) -> dict:
     for key, value in args.items():
         prop = props.get(key, {})
         if prop.get("type") == "integer":
-            if isinstance(value, str) and _INT_TEXT.fullmatch(value):
-                value = int(value)
-            elif isinstance(value, float) and value.is_integer():
+            if (
+                isinstance(value, str)
+                and _INT_TEXT.fullmatch(value)
+                or isinstance(value, float)
+                and value.is_integer()
+            ):
                 value = int(value)
         if key not in required and (value is None or value == ""):
             continue

@@ -28,11 +28,15 @@ _SECRETS = [
         r"xox[baprs]-[A-Za-z0-9\-]{10,}",
     )
 ]
-_KEYVAL = re.compile(r"(?i)\b(password|passwd|pwd|token|secret|api[_-]?key)(\s*[:=]\s*)([^\s,;\"'}]+)")
+_KEYVAL = re.compile(
+    r"(?i)\b(password|passwd|pwd|token|secret|api[_-]?key)(\s*[:=]\s*)([^\s,;\"'}]+)"
+)
 _SEP = r"(?:\\{1,2}|/)"
 _SEG = r"[^\\/\s\"'<>|*?,{}\[\]]+"
 # Folder names may contain single spaces (they end at a separator); the final name may not.
-_PATH = re.compile(r"[A-Za-z]:" + _SEP + r"(?:" + _SEG + r"(?: " + _SEG + r")*" + _SEP + r")*(?:" + _SEG + r")?")
+_PATH = re.compile(
+    r"[A-Za-z]:" + _SEP + r"(?:" + _SEG + r"(?: " + _SEG + r")*" + _SEP + r")*(?:" + _SEG + r")?"
+)
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
 _IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 _IPV6 = re.compile(r"(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Za-z:])")
@@ -40,7 +44,9 @@ _EXT = re.compile(r"\.[A-Za-z0-9]{1,5}$")
 
 
 class Redactor:
-    def __init__(self, users=(), hosts=(), names=(), path_mode: str = "full", keep_public_ips: bool = False):
+    def __init__(
+        self, users=(), hosts=(), names=(), path_mode: str = "full", keep_public_ips: bool = False
+    ):
         self.path_mode = path_mode  # "full": hide whole paths; "home": hide only user/host names
         self.keep_public_ips = keep_public_ips
         self._known = []  # (kind, name) longest first
@@ -99,7 +105,9 @@ class Redactor:
         text = _IPV6.sub(self._ip, text)
         text = _IPV4.sub(self._ip, text)
         for kind, name in self._known:
-            pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+            pattern = re.compile(
+                r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", re.IGNORECASE
+            )
             text = pattern.sub(lambda m, k=kind: self._token(k, m.group(0), ci=True), text)
         return text
 
@@ -112,7 +120,7 @@ class Redactor:
     def _path(self, m: re.Match) -> str:
         raw = m.group(0)
         core = raw.rstrip(".:;)")
-        tail = raw[len(core):]
+        tail = raw[len(core) :]
         core = core.replace("\\\\", "\\")  # JSON-escaped and plain forms share one token
         ext_match = _EXT.search(core)
         ext = ext_match.group(0) if ext_match else ""
@@ -147,7 +155,9 @@ class Redactor:
             clean = {}
             for key, value in message.items():
                 if key.startswith("_"):
-                    clean[key] = copy.deepcopy(value)  # already placeholder form; must stay byte-exact
+                    clean[key] = copy.deepcopy(
+                        value
+                    )  # already placeholder form; must stay byte-exact
                 elif key == "content" and isinstance(value, str):
                     clean[key] = self.redact(value)
                 elif key == "tool_calls":

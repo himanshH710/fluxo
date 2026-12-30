@@ -36,12 +36,16 @@ VERSION = "0.1"
 
 @dataclass
 class ServerConfig:
-    audit_path: Path = field(default_factory=lambda: Path(os.getenv("FLUXO_SERVER_AUDIT", PROJECT_ROOT / "logs" / "server_audit.jsonl")))
+    audit_path: Path = field(
+        default_factory=lambda: Path(
+            os.getenv("FLUXO_SERVER_AUDIT", PROJECT_ROOT / "logs" / "server_audit.jsonl")
+        )
+    )
     rules_dir: Path | None = None
     max_body_bytes: int = 1_000_000
     max_events: int = 500
-    max_age_seconds: float = 7 * 86400      # matches event retention
-    max_future_seconds: float = 300         # tolerated clock skew
+    max_age_seconds: float = 7 * 86400  # matches event retention
+    max_future_seconds: float = 300  # tolerated clock skew
     requests_per_minute: int = 120
     failed_auth_per_minute: int = 20
     enrich: bool = field(default_factory=lambda: os.getenv("FLUXO_SERVER_ENRICH", "0") == "1")
@@ -62,7 +66,9 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     limiter = RateLimiter(cfg.requests_per_minute, 60.0, cfg.clock)
     fail_limiter = RateLimiter(cfg.failed_auth_per_minute, 60.0, cfg.clock)
     enricher = enrich_targets if cfg.enrich else None
-    app = FastAPI(title="Fluxo ingest API", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="Fluxo ingest API", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None
+    )
 
     def require(scope: str):
         def dependency(request: Request) -> Agent:
@@ -72,18 +78,31 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             agent = authenticate(token) if token else None
             if agent is None:
                 ok, wait = fail_limiter.allow(client)
-                audit.log("auth_failed", client=client, reason="missing token" if not token else "unknown or revoked token")
+                audit.log(
+                    "auth_failed",
+                    client=client,
+                    reason="missing token" if not token else "unknown or revoked token",
+                )
                 if not ok:
-                    raise HTTPException(429, "too many failed attempts", headers={"Retry-After": str(math.ceil(wait))})
-                raise HTTPException(401, "invalid or missing token", headers={"WWW-Authenticate": "Bearer"})
+                    raise HTTPException(
+                        429,
+                        "too many failed attempts",
+                        headers={"Retry-After": str(math.ceil(wait))},
+                    )
+                raise HTTPException(
+                    401, "invalid or missing token", headers={"WWW-Authenticate": "Bearer"}
+                )
             if scope not in agent.scopes:
                 audit.log("forbidden", agent=agent.agent_id, needed=scope)
                 raise HTTPException(403, f"this token does not have the '{scope}' scope")
             ok, wait = limiter.allow(agent.agent_id)
             if not ok:
-                raise HTTPException(429, "rate limit exceeded", headers={"Retry-After": str(math.ceil(wait))})
+                raise HTTPException(
+                    429, "rate limit exceeded", headers={"Retry-After": str(math.ceil(wait))}
+                )
             touch_agent(agent.agent_id)
             return agent
+
         return dependency
 
     @app.get("/healthz")
@@ -115,11 +134,21 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         with engine_lock:
             fresh, alerts = ingest(accepted, engine, agent.agent_id, enricher)
         result = {
-            "accepted": len(fresh), "duplicates": len(accepted) - len(fresh),
-            "rejected_count": len(rejected), "rejected": rejected[:50], "alerts_created": len(alerts),
+            "accepted": len(fresh),
+            "duplicates": len(accepted) - len(fresh),
+            "rejected_count": len(rejected),
+            "rejected": rejected[:50],
+            "alerts_created": len(alerts),
         }
-        audit.log("ingest", agent=agent.agent_id, received=len(events), accepted=result["accepted"],
-                  duplicates=result["duplicates"], rejected=len(rejected), alerts=len(alerts))
+        audit.log(
+            "ingest",
+            agent=agent.agent_id,
+            received=len(events),
+            accepted=result["accepted"],
+            duplicates=result["duplicates"],
+            rejected=len(rejected),
+            alerts=len(alerts),
+        )
         return result
 
     @app.post("/v1/events")
@@ -134,21 +163,34 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             payload = json.loads(body)
         except ValueError:
             raise HTTPException(400, "body is not valid JSON")
-        if not (isinstance(payload, dict) and set(payload) == {"events"} and isinstance(payload["events"], list)):
+        if not (
+            isinstance(payload, dict)
+            and set(payload) == {"events"}
+            and isinstance(payload["events"], list)
+        ):
             raise HTTPException(422, 'body must be {"events": [ ... ]}')
         if len(payload["events"]) > cfg.max_events:
             raise HTTPException(422, f"at most {cfg.max_events} events per request")
         return await run_in_threadpool(process_batch, agent, payload["events"])
 
     @app.get("/v1/alerts")
-    def get_alerts(limit: int = Query(50, ge=1, le=200), min_severity: str = Query("low", pattern="^(low|medium|high|critical)$"),
-                   _agent: Agent = Depends(require("read"))):
+    def get_alerts(
+        limit: int = Query(50, ge=1, le=200),
+        min_severity: str = Query("low", pattern="^(low|medium|high|critical)$"),
+        _agent: Agent = Depends(require("read")),
+    ):
         return {"alerts": recent_alerts(limit=limit, min_severity=min_severity)}
 
     @app.get("/v1/incidents")
-    def get_incidents(limit: int = Query(20, ge=1, le=100), min_priority: str = Query("P4", pattern="^P[1-4]$"),
-                      status: str = Query("", pattern="^(|open|investigating|closed)$"), _agent: Agent = Depends(require("read"))):
-        return {"incidents": recent_incidents(limit=limit, min_priority=min_priority, status=status)}
+    def get_incidents(
+        limit: int = Query(20, ge=1, le=100),
+        min_priority: str = Query("P4", pattern="^P[1-4]$"),
+        status: str = Query("", pattern="^(|open|investigating|closed)$"),
+        _agent: Agent = Depends(require("read")),
+    ):
+        return {
+            "incidents": recent_incidents(limit=limit, min_priority=min_priority, status=status)
+        }
 
     @app.get("/v1/incidents/{incident_id}")
     def get_one_incident(incident_id: int, _agent: Agent = Depends(require("read"))):

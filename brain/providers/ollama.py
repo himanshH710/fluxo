@@ -11,7 +11,13 @@ from brain.providers.base import LLMProvider, LLMReply, ToolCall
 class OllamaProvider(LLMProvider):
     name = "ollama"
 
-    def __init__(self, host: str | None = None, model: str | None = None, timeout: int = 300, options: dict | None = None):
+    def __init__(
+        self,
+        host: str | None = None,
+        model: str | None = None,
+        timeout: int = 300,
+        options: dict | None = None,
+    ):
         self.host = (host or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
         self.model = model or os.getenv("OLLAMA_MODEL", "llama3.2")
         self.timeout = timeout

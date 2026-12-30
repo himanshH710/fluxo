@@ -3,6 +3,7 @@
 Revision ID: 0001
 Revises:
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -42,8 +43,12 @@ def upgrade() -> None:
     )
     op.create_index("idx_events_ts", "events", ["ts"])
     op.create_index(
-        "idx_events_event_id", "events", ["event_id"], unique=True,
-        sqlite_where=sa.text("event_id IS NOT NULL"), postgresql_where=sa.text("event_id IS NOT NULL"),
+        "idx_events_event_id",
+        "events",
+        ["event_id"],
+        unique=True,
+        sqlite_where=sa.text("event_id IS NOT NULL"),
+        postgresql_where=sa.text("event_id IS NOT NULL"),
     )
     op.create_table(
         "response_actions",
@@ -96,5 +101,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in ("agents", "enrich_calls", "enrich_cache", "incident_reports", "incident_state", "response_actions", "events", "alerts"):
+    for table in (
+        "agents",
+        "enrich_calls",
+        "enrich_cache",
+        "incident_reports",
+        "incident_state",
+        "response_actions",
+        "events",
+        "alerts",
+    ):
         op.drop_table(table)

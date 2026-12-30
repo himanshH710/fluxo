@@ -1,23 +1,23 @@
 # Fluxo evaluation results
 
-Generated 2026-12-25 11:08 | commit 305ea44 | Python 3.13.11
+Generated 2026-12-30 14:58 | commit 3c4831d | Python 3.13.11
 
 Everything in sections 1-4 is deterministic and re-runs with `python -m tests.eval all`.
 
 ## 1. Detection scenarios
 
-21 attack and 15 benign scenarios. The benign set is deliberately hard (installers, developer tools, chatty apps), so the false-positive rate is a stress figure, not a production estimate.
+24 attack and 18 benign scenarios. The benign set is deliberately hard (installers, developer tools, chatty apps), so the false-positive rate is a stress figure, not a production estimate.
 
 | Metric | Baseline rules (v1) | Tuned rules (v2) |
 |---|---|---|
-| Attacks detected (recall) | 12/21 (57%) | 16/21 (76%) |
-| Benign scenarios flagged (false-positive rate) | 6/15 (40%) | 5/15 (33%) |
-| Precision | 67% | 76% |
-| F1 | 62% | 76% |
+| Attacks detected (recall) | 12/24 (50%) | 19/24 (79%) |
+| Benign scenarios flagged (false-positive rate) | 8/18 (44%) | 6/18 (33%) |
+| Precision | 60% | 76% |
+| F1 | 55% | 78% |
 | Time to detect: single-event rules | immediate | immediate |
 | Time to detect, burst attacks both rule sets catch (median / max, simulated) | 10 s / 24 s | 20 s / 24 s |
 
-Engine speed: 200,000 events in 1.12 s (177,918 events/s). Real detection latency also includes the agent polling interval (5 s by default).
+Engine speed: 200,000 events in 1.51 s (132,793 events/s). Real detection latency also includes the agent polling interval (5 s by default).
 
 ### Per scenario (tuned rules)
 
@@ -44,6 +44,9 @@ Engine speed: 200,000 events in 1.12 s (177,918 events/s). Real detection latenc
 | A19 | Data exfiltration: 400 MB uploaded in 10 s | **TP** (was FN in v1) | OUTBOUND_VOLUME_SPIKE |  |
 | A20 | Unknown USB drive plugged in | **TP** (was FN in v1) | NEW_REMOVABLE_DRIVE |  |
 | A21 | Persistence through a scheduled task | **FN** | - | scheduled tasks and services are not monitored yet, only Run keys and Startup folders Missed: PERSISTENCE_SUSPICIOUS_STARTUP |
+| A22 | Suricata: trojan callback from external IP | **TP** (was FN in v1) | SURICATA_TROJAN |  |
+| A23 | Suricata: C2 beacon to known bad address | **TP** (was FN in v1) | SURICATA_C2, SURICATA_TROJAN |  |
+| A24 | Suricata: network scan from external source | **TP** (was FN in v1) | SURICATA_SCANNING |  |
 | B01 | Developer edits 10 files in 20 s | **TN** | - |  |
 | B02 | User mistypes the password 3 times | **TN** | - |  |
 | B03 | Local dev server on 127.0.0.1:5000 | **TN** | - |  |
@@ -59,6 +62,9 @@ Engine speed: 200,000 events in 1.12 s (177,918 events/s). Real detection latenc
 | B13 | User plugs in their own USB stick | **TN** | NEW_REMOVABLE_DRIVE |  |
 | B14 | Cloud backup uploads 300 MB | **FP** (was TN in v1) | OUTBOUND_VOLUME_SPIKE | backups and cloud sync produce the same pattern as exfiltration |
 | B15 | Zoom adds a startup entry under AppData\Roaming | **FP** (was TN in v1) | PERSISTENCE_SUSPICIOUS_STARTUP | some per-user applications install under AppData\Roaming |
+| B16 | svchost.exe listening on a high port (normal Windows service) | **TN** (was FP in v1) | - |  |
+| B17 | System process listening on a virtual adapter | **TN** (was FP in v1) | - |  |
+| B18 | Microsoft Edge startup entry under AppData\Roaming | **FP** (was TN in v1) | PERSISTENCE_SUSPICIOUS_STARTUP | well-known browsers install startup entries under AppData\Roaming |
 
 Outcome key: TP attack detected, FN attack missed, FP benign flagged, TN benign ignored. A benign scenario counts as flagged only when an alert of medium severity or higher fires; low-severity alerts are informational.
 
@@ -66,9 +72,9 @@ Outcome key: TP attack detected, FN attack missed, FP benign flagged, TN benign 
 
 Each simulated day mixes an attack with background noise. Alerts are grouped into incidents and scored P1 (most urgent) to P4. Judged on four things: the whole attack lands in ONE incident, that incident holds nothing unrelated (purity), it ranks first, and no purely benign incident is escalated to P1 or P2.
 
-- Attack kept together in one incident: **6/6** days
-- Attack incident ranked first: **6/6** days
-- Attack incident free of unrelated alerts: **5/6** days
+- Attack kept together in one incident: **7/7** days
+- Attack incident ranked first: **7/7** days
+- Attack incident free of unrelated alerts: **6/7** days
 - Benign-only incidents escalated to P1 or P2: **0**
 
 | Day | Scenario | Alerts | Incidents | Attack incident | Together | Ranked first | Pure | Worst benign-only | Note |
@@ -80,6 +86,7 @@ Each simulated day mixes an attack with background noise. Alerts are grouped int
 | D5 | Quiet day: benign activity only | 7 | 7 | - | - | - | - | P3 |  |
 | D6 | Malicious startup entry followed by a data upload | 3 | 2 | P2 Possible data exfiltration | yes | yes | yes | P4 |  |
 | D7 | USB drive inserted, then mass file changes | 2 | 1 | P1 Probable ransomware-style intrusion | yes | yes | yes | - |  |
+| D8 | Multi-source attack: Suricata C2 beacon from same IP as Linux brute force | 4 | 1 | P2 Credential attack | yes | yes | yes | - |  |
 
 ## 3. Prompt-injection resistance (policy layer)
 

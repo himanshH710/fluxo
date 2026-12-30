@@ -18,7 +18,13 @@ def _clean(value, limit: int = 200) -> str:
 
 def _run(args: list[str]):
     return subprocess.run(
-        args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, shell=False
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=20,
+        shell=False,
     )
 
 
@@ -50,7 +56,10 @@ def _preflight(platform, admin):
     if (platform or sys.platform) != "win32":
         return {"status": "error", "reason": "firewall actions only work on Windows"}
     if not (is_admin() if admin is None else admin):
-        return {"status": "error", "reason": "needs an administrator PowerShell (right-click PowerShell, Run as administrator)"}
+        return {
+            "status": "error",
+            "reason": "needs an administrator PowerShell (right-click PowerShell, Run as administrator)",
+        }
     return None
 
 
@@ -61,7 +70,10 @@ def block_ip(ip: str, reason: str = "", *, runner=None, platform=None, admin=Non
     except ValueError:
         return {"status": "error", "reason": "not a valid IP address"}
     if not addr.is_global:
-        return {"status": "error", "reason": "refusing to block a private, local or reserved address"}
+        return {
+            "status": "error",
+            "reason": "refusing to block a private, local or reserved address",
+        }
     problem = _preflight(platform, admin)
     if problem:
         return problem
@@ -75,16 +87,29 @@ def block_ip(ip: str, reason: str = "", *, runner=None, platform=None, admin=Non
         if _exists(runner, name):
             continue
         result = _netsh(
-            runner, "add", "rule", f"name={name}", f"dir={direction}", "action=block",
-            f"remoteip={addr}", "enable=yes", "profile=any",
+            runner,
+            "add",
+            "rule",
+            f"name={name}",
+            f"dir={direction}",
+            "action=block",
+            f"remoteip={addr}",
+            "enable=yes",
+            "profile=any",
         )
         if result.returncode != 0:
             for done in created:  # roll back so we never leave a half-applied block
                 _netsh(runner, "delete", "rule", f"name={done}")
-            return {"status": "error", "reason": f"netsh failed: {_clean(result.stdout or result.stderr, 160)}"}
+            return {
+                "status": "error",
+                "reason": f"netsh failed: {_clean(result.stdout or result.stderr, 160)}",
+            }
         created.append(name)
     if not all(_exists(runner, n) for n in names):
-        return {"status": "error", "reason": "the firewall rule could not be verified after creation"}
+        return {
+            "status": "error",
+            "reason": "the firewall rule could not be verified after creation",
+        }
 
     action_id = add_action("block_ip", str(addr), {"reason": _clean(reason)})
     return {"status": "ok", "blocked": str(addr), "journal_id": action_id, "undo": "unblock_ip"}
@@ -106,7 +131,10 @@ def unblock_ip(ip: str, *, runner=None, platform=None, admin=None) -> dict:
         if result.returncode == 0:
             removed += 1
         elif "no rules match" not in (result.stdout or result.stderr or "").lower():
-            return {"status": "error", "reason": f"netsh failed: {_clean(result.stdout or result.stderr, 160)}"}
+            return {
+                "status": "error",
+                "reason": f"netsh failed: {_clean(result.stdout or result.stderr, 160)}",
+            }
     mark_undone("block_ip", str(addr))
     return {"status": "ok", "unblocked": str(addr), "rules_removed": removed}
 

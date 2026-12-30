@@ -27,14 +27,27 @@ def _is_loopback(host: str) -> bool:
 
 
 class Transport:
-    def __init__(self, base_url: str, token: str, spool_path, batch_size: int = 200, timeout: float = 10.0,
-                 session=None, allow_insecure: bool = False, clock=time.monotonic, max_spool: int = 10_000, warn=print):
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        spool_path,
+        batch_size: int = 200,
+        timeout: float = 10.0,
+        session=None,
+        allow_insecure: bool = False,
+        clock=time.monotonic,
+        max_spool: int = 10_000,
+        warn=print,
+    ):
         parsed = urlparse(base_url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("server address must look like https://host:port")
         if parsed.scheme == "http" and not _is_loopback(parsed.hostname) and not allow_insecure:
-            raise ValueError("refusing to send the token over plain HTTP to another machine; use https:// "
-                             "(or pass --allow-insecure-http for a throw-away lab)")
+            raise ValueError(
+                "refusing to send the token over plain HTTP to another machine; use https:// "
+                "(or pass --allow-insecure-http for a throw-away lab)"
+            )
         if not token:
             raise ValueError("an agent token is required")
         self.url = base_url.rstrip("/") + "/v1/events"
@@ -52,7 +65,9 @@ class Transport:
     def _read(self) -> list[str]:
         if not self.spool.exists():
             return []
-        return [line for line in self.spool.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [
+            line for line in self.spool.read_text(encoding="utf-8").splitlines() if line.strip()
+        ]
 
     def _write(self, lines: list[str]) -> None:
         tmp = self.spool.with_suffix(self.spool.suffix + ".tmp")
@@ -71,9 +86,11 @@ class Transport:
                 self._warn(f"[warn] skipped an event that cannot be sent ({type(e).__name__})")
         if len(lines) > self.max_spool:
             if not self._dropped_warned:
-                self._warn(f"[warn] spool is full ({self.max_spool} events): dropping the oldest events")
+                self._warn(
+                    f"[warn] spool is full ({self.max_spool} events): dropping the oldest events"
+                )
                 self._dropped_warned = True
-            lines = lines[-self.max_spool:]
+            lines = lines[-self.max_spool :]
         self._write(lines)
 
     # ------------------------------------------------------------------- send
@@ -91,43 +108,73 @@ class Transport:
             lines = self._read()
             if not lines:
                 return {"status": "ok", "sent": sent, "rejected": rejected, "pending": 0}
-            batch, events = lines[:self.batch_size], []
-            for line in lines[:self.batch_size]:
+            batch, events = lines[: self.batch_size], []
+            for line in lines[: self.batch_size]:
                 try:
                     events.append(json.loads(line))
                 except ValueError:
                     pass  # a corrupt spool line is dropped with its batch
             try:
-                response = self._session.post(self.url, json={"events": events}, headers=self._headers, timeout=self.timeout)
+                response = self._session.post(
+                    self.url, json={"events": events}, headers=self._headers, timeout=self.timeout
+                )
             except Exception as e:  # noqa: BLE001 - any network failure means "try later"
                 self._back_off()
-                return {"status": "offline", "sent": sent, "rejected": rejected, "pending": len(lines), "error": type(e).__name__}
+                return {
+                    "status": "offline",
+                    "sent": sent,
+                    "rejected": rejected,
+                    "pending": len(lines),
+                    "error": type(e).__name__,
+                }
             code = response.status_code
             if code == 200:
                 body = response.json()
-                self._write(lines[len(batch):])
+                self._write(lines[len(batch) :])
                 sent += body.get("accepted", 0) + body.get("duplicates", 0)
                 rejected += body.get("rejected_count", 0)
                 if body.get("rejected_count"):
                     reasons = "; ".join(sorted({r["reason"] for r in body.get("rejected", [])})[:3])
-                    self._warn(f"[warn] server rejected {body['rejected_count']} event(s): {reasons}")
+                    self._warn(
+                        f"[warn] server rejected {body['rejected_count']} event(s): {reasons}"
+                    )
                 self._failures, self.auth_failed = 0, False
             elif code in (401, 403):
                 if not self.auth_failed:
-                    self._warn(f"[warn] the server refused the token (HTTP {code}). Events stay in the spool until it is fixed.")
+                    self._warn(
+                        f"[warn] the server refused the token (HTTP {code}). Events stay in the spool until it is fixed."
+                    )
                 self.auth_failed = True
                 self._back_off(60.0)
-                return {"status": "auth_failed", "sent": sent, "rejected": rejected, "pending": len(lines)}
+                return {
+                    "status": "auth_failed",
+                    "sent": sent,
+                    "rejected": rejected,
+                    "pending": len(lines),
+                }
             elif code == 429:
                 self._back_off(float(response.headers.get("Retry-After", 30)))
-                return {"status": "backoff", "sent": sent, "rejected": rejected, "pending": len(lines)}
+                return {
+                    "status": "backoff",
+                    "sent": sent,
+                    "rejected": rejected,
+                    "pending": len(lines),
+                }
             elif code in (400, 413, 422):
                 if len(events) > 1:
-                    self.batch_size = max(1, len(events) // 2)  # too big for the server: halve and retry
+                    self.batch_size = max(
+                        1, len(events) // 2
+                    )  # too big for the server: halve and retry
                     continue
                 self._write(lines[1:])
                 rejected += 1
                 self._warn(f"[warn] dropped one event the server cannot accept (HTTP {code})")
             else:
                 self._back_off()
-                return {"status": "offline", "sent": sent, "rejected": rejected, "pending": len(lines), "error": f"HTTP {code}"}
+                return {
+                    "status": "offline",
+                    "sent": sent,
+                    "rejected": rejected,
+                    "pending": len(lines),
+                    "error": f"HTTP {code}",
+                }

@@ -26,13 +26,19 @@ def lookup_ip(ip: str) -> dict:
     except ValueError:
         return {"status": "error", "reason": "not a valid IP address"}
     if not addr.is_global:
-        return {"status": "skipped", "reason": "private, local or reserved address; not sent to any service"}
+        return {
+            "status": "skipped",
+            "reason": "private, local or reserved address; not sent to any service",
+        }
 
     key = os.getenv("ABUSEIPDB_API_KEY", "")
     if not key:
         return {"status": "unavailable", "reason": "ABUSEIPDB_API_KEY is not set"}
     if looks_like_placeholder(key):
-        return {"status": "unavailable", "reason": "ABUSEIPDB_API_KEY still contains placeholder text; put the real key in .env"}
+        return {
+            "status": "unavailable",
+            "reason": "ABUSEIPDB_API_KEY still contains placeholder text; put the real key in .env",
+        }
 
     cache_key = f"abuseipdb:{addr}"
     hit = cache.get(cache_key, TTL_SECONDS)
@@ -57,7 +63,10 @@ def lookup_ip(ip: str) -> dict:
     if r.status_code == 429:
         return {"status": "rate_limited", "reason": "AbuseIPDB daily limit reached (HTTP 429)"}
     if r.status_code in (401, 403):
-        return {"status": "error", "reason": f"AbuseIPDB rejected the API key (HTTP {r.status_code})"}
+        return {
+            "status": "error",
+            "reason": f"AbuseIPDB rejected the API key (HTTP {r.status_code})",
+        }
     if r.status_code != 200:
         return {"status": "error", "reason": f"AbuseIPDB returned HTTP {r.status_code}"}
     try:

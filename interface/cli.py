@@ -18,17 +18,21 @@ from brain.router import Router
 from brain.textcalls import extract_text_tool_call
 from brain.tools_schema import TOOLS, to_ollama
 from brain.untrusted import wrap_untrusted
-from core.detection.incidents import current_incidents, incident_detail, summarize_incident
+from core.detection.incidents import (
+    current_incidents,
+    incident_detail,
+    summarize_incident,
+)
 from core.enrich.service import usage
-from policy.gate import PolicyGate
 from core.store.db import get_actions, save_report
+from policy.gate import PolicyGate
 from tools.registry import DESCRIBERS, REGISTRY
 
 MAX_STEPS = 5
 MAX_TOOL_CALLS_PER_TURN = 6
-SYSTEM_PROMPT = (Path(__file__).resolve().parent.parent / "brain" / "prompts" / "system.txt").read_text(
-    encoding="utf-8"
-)
+SYSTEM_PROMPT = (
+    Path(__file__).resolve().parent.parent / "brain" / "prompts" / "system.txt"
+).read_text(encoding="utf-8")
 HELP = """Commands:
   /tools            list the tools the assistant may use
   /audit            check that the audit log has not been tampered with
@@ -78,7 +82,9 @@ def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
                 {
                     "role": "assistant",
                     "content": "",
-                    "tool_calls": [{"function": {"name": recovered.name, "arguments": recovered.arguments}}],
+                    "tool_calls": [
+                        {"function": {"name": recovered.name, "arguments": recovered.arguments}}
+                    ],
                 }
             )
         else:
@@ -90,10 +96,15 @@ def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
             calls_made += 1
             if calls_made > MAX_TOOL_CALLS_PER_TURN:
                 gate.audit.log("blocked_call_cap", tool=call.name, origin="llm")
-                result = {"status": "denied", "reason": f"more than {MAX_TOOL_CALLS_PER_TURN} tool calls in one turn"}
+                result = {
+                    "status": "denied",
+                    "reason": f"more than {MAX_TOOL_CALLS_PER_TURN} tool calls in one turn",
+                }
             elif call.name not in exposed:
                 # The model asked for something we never offered it.
-                gate.audit.log("blocked_unexposed", tool=call.name, args=call.arguments, origin="llm")
+                gate.audit.log(
+                    "blocked_unexposed", tool=call.name, args=call.arguments, origin="llm"
+                )
                 result = {"status": "denied", "reason": f"tool '{call.name}' is not available"}
             else:
                 result = gate.run_tool(
@@ -114,7 +125,11 @@ def run_turn(provider, gate, messages: list[dict], tools: list[dict]) -> str:
                     )
                     result["schema"] = TOOLS[call.name]["parameters"]
             messages.append(
-                {"role": "tool", "tool_name": call.name, "content": wrap_untrusted(call.name, result)}
+                {
+                    "role": "tool",
+                    "tool_name": call.name,
+                    "content": wrap_untrusted(call.name, result),
+                }
             )
     return "(stopped: too many tool steps in one turn)"
 
@@ -135,13 +150,17 @@ def format_incident_list(incidents: list[dict]) -> str:
 
 def format_incident_detail(inc: dict) -> str:
     d = incident_detail(inc)
-    lines = [f"{d['id']}  {d['priority']} (score {d['score']})  {d['title']}  [{d['status']}]",
-             f"  hosts: {', '.join(d['hosts'])}   stages: {' -> '.join(d['stages']) or '-'}   linked by: {d['linked_by']}",
-             "  Why this priority:"]
+    lines = [
+        f"{d['id']}  {d['priority']} (score {d['score']})  {d['title']}  [{d['status']}]",
+        f"  hosts: {', '.join(d['hosts'])}   stages: {' -> '.join(d['stages']) or '-'}   linked by: {d['linked_by']}",
+        "  Why this priority:",
+    ]
     lines += [f"    {why}" for why in d["why_this_priority"]]
     lines.append("  Timeline:")
     for t in d["timeline"]:
-        lines.append(f"    {t['time']}  [{t['severity']}] {t['rule']} {t['mitre'] or ''}: {t['summary']}")
+        lines.append(
+            f"    {t['time']}  [{t['severity']}] {t['rule']} {t['mitre'] or ''}: {t['summary']}"
+        )
     lines.append("  Suggested next steps:")
     lines += [f"    - {step}" for step in d["suggested_next_steps"]]
     return "\n".join(lines)
@@ -153,7 +172,9 @@ def _cmd_cloud(router: Router, argument: str) -> None:
         print("Cloud mode OFF. Everything stays on this machine.")
     elif argument == "on":
         if router.cloud is None:
-            print("Cloud model not configured: set GEMINI_API_KEY and GEMINI_MODEL in the .env file.")
+            print(
+                "Cloud model not configured: set GEMINI_API_KEY and GEMINI_MODEL in the .env file."
+            )
             return
         print(CLOUD_NOTICE)
         if input('\nType "yes" to enable cloud mode: ').strip().lower() != "yes":
@@ -171,7 +192,9 @@ def _cmd_model(router: Router) -> None:
         print("cloud : not configured (set GEMINI_API_KEY and GEMINI_MODEL in .env)")
     else:
         state = "ON" if router.use_cloud else "off"
-        print(f"cloud : {router.cloud.model or '(no model set)'}  [{state}]  calls this session: {router.cloud_calls}/{router.max_calls}")
+        print(
+            f"cloud : {router.cloud.model or '(no model set)'}  [{state}]  calls this session: {router.cloud_calls}/{router.max_calls}"
+        )
     print(f"last answer came from: {router.last_backend or 'nothing yet'}")
 
 
@@ -182,14 +205,18 @@ def _cmd_sent(router: Router) -> None:
     for message in router.last_outbound:
         if message.get("role") == "system":
             continue
-        text = json.dumps({k: v for k, v in message.items() if not k.startswith("_")}, ensure_ascii=False)
+        text = json.dumps(
+            {k: v for k, v in message.items() if not k.startswith("_")}, ensure_ascii=False
+        )
         print(text[:1500] + (" ...[truncated]" if len(text) > 1500 else ""))
 
 
 def main() -> int:
     load_env()
     for name in placeholder_keys():
-        print(f"[warn] {name} in .env still contains placeholder text. Replace it with your real key.")
+        print(
+            f"[warn] {name} in .env still contains placeholder text. Replace it with your real key."
+        )
     local = OllamaProvider()
     ok, message = local.health()
     if not ok:
@@ -230,13 +257,13 @@ def main() -> int:
             print("Audit log intact:", gate.audit.verify())
             continue
         if user.startswith("/cloud"):
-            _cmd_cloud(router, user[len("/cloud"):].strip().lower())
+            _cmd_cloud(router, user[len("/cloud") :].strip().lower())
             continue
         if user == "/model":
             _cmd_model(router)
             continue
         if user.startswith("/redact"):
-            sample = user[len("/redact"):].strip()
+            sample = user[len("/redact") :].strip()
             print(router.redactor.redact(sample) if sample else "Usage: /redact <text to preview>")
             continue
         if user == "/sent":
@@ -248,10 +275,14 @@ def main() -> int:
         if user.startswith("/incident "):
             wanted = user.split(None, 1)[1].strip().upper().removeprefix("INC-")
             match = next((i for i in current_incidents() if str(i["key"]) == wanted), None)
-            print(format_incident_detail(match) if match else "No incident with that number in the last 7 days.")
+            print(
+                format_incident_detail(match)
+                if match
+                else "No incident with that number in the last 7 days."
+            )
             continue
         if user.startswith("/report"):
-            wanted = user[len("/report"):].strip().upper().removeprefix("INC-")
+            wanted = user[len("/report") :].strip().upper().removeprefix("INC-")
             match = next((i for i in current_incidents() if str(i["key"]) == wanted), None)
             if not match:
                 print("Usage: /report <incident number>   (see /incidents)")
@@ -259,7 +290,12 @@ def main() -> int:
             detail = incident_detail(match)
             print("Writing the report (the first answer can take a minute)...")
             result = generate_report(router, detail)
-            save_report(match["key"], result, backend=router.last_backend or "local", model=getattr(router.local, "model", ""))
+            save_report(
+                match["key"],
+                result,
+                backend=router.last_backend or "local",
+                model=getattr(router.local, "model", ""),
+            )
             print(render_report(result, detail, gate.tiers))
             continue
         if user == "/actions":

@@ -1,0 +1,24 @@
+[project]
+name = "fluxo"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "F",    # pyflakes - actual bugs (undefined names, unused imports, etc.)
+    "E9",   # pycodestyle syntax errors
+]
+ignore = [
+    "B008",  # Depends() in parameter defaults is the standard FastAPI pattern
+    "UP031", # % format strings are intentional in some legacy code
+    "BLE001",# catch blind exception is intentional in some tool wrappers
+    "B023",  # loop variable binding is intentional in test mocks
+    "F841",  # unused variable in some legacy code
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "brain", "core", "interface", "policy", "server", "tools", "tests", "scripts", "web", "notifications"]

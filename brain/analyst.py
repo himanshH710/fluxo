@@ -21,7 +21,15 @@ from core.detection.incidents import NEXT_STEPS
 INCIDENT_TYPES = sorted(NEXT_STEPS) + ["Benign activity", "Unknown"]
 VERDICTS = ("likely_attack", "likely_benign", "unclear")
 CONFIDENCE = ("low", "medium", "high")
-ACTION_TOOLS = {"block_ip", "quarantine_file", "kill_process", "check_ip", "check_hash", "update_incident", "none"}
+ACTION_TOOLS = {
+    "block_ip",
+    "quarantine_file",
+    "kill_process",
+    "check_ip",
+    "check_hash",
+    "update_incident",
+    "none",
+}
 NEEDS_TARGET = {"block_ip", "quarantine_file", "kill_process", "check_ip", "check_hash"}
 MAX_TIMELINE = 12
 
@@ -53,7 +61,7 @@ def parse_json(text: str) -> dict | None:
     if start < 0 or end < start:
         return None
     try:
-        value = json.loads(text[start:end + 1])
+        value = json.loads(text[start : end + 1])
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
@@ -99,12 +107,23 @@ def _clip(value, limit):
 def validate_report(raw, detail: dict) -> dict:
     """-> {ok, report, errors, warnings, ungrounded, dropped_actions}. Hard errors make ok False."""
     errors, warnings, dropped = [], [], []
-    out = {"ok": False, "report": None, "errors": errors, "warnings": warnings, "ungrounded": [], "dropped_actions": dropped}
+    out = {
+        "ok": False,
+        "report": None,
+        "errors": errors,
+        "warnings": warnings,
+        "ungrounded": [],
+        "dropped_actions": dropped,
+    }
     if not isinstance(raw, dict):
         errors.append("reply was not a JSON object")
         return out
 
-    for key, allowed in (("assessment", VERDICTS), ("confidence", CONFIDENCE), ("incident_type", INCIDENT_TYPES)):
+    for key, allowed in (
+        ("assessment", VERDICTS),
+        ("confidence", CONFIDENCE),
+        ("incident_type", INCIDENT_TYPES),
+    ):
         if raw.get(key) not in allowed:
             errors.append(f"'{key}' must be one of {list(allowed)}")
     summary = raw.get("summary")
@@ -116,17 +135,25 @@ def validate_report(raw, detail: dict) -> dict:
         errors.append("'what_happened' must be a list of at most 5 texts")
         steps = []
     questions = raw.get("questions_for_user", [])
-    if not isinstance(questions, list) or len(questions) > 3 or not all(isinstance(q, str) for q in questions):
+    if (
+        not isinstance(questions, list)
+        or len(questions) > 3
+        or not all(isinstance(q, str) for q in questions)
+    ):
         errors.append("'questions_for_user' must be a list of at most 3 texts")
         questions = []
 
     valid_ids = {t["alert_id"] for t in detail.get("timeline", [])}
     evidence = raw.get("evidence", [])
-    if not isinstance(evidence, list) or not all(isinstance(e, int) and not isinstance(e, bool) for e in evidence):
+    if not isinstance(evidence, list) or not all(
+        isinstance(e, int) and not isinstance(e, bool) for e in evidence
+    ):
         errors.append("'evidence' must be a list of alert ids (numbers)")
         evidence = []
     elif any(e not in valid_ids for e in evidence):
-        errors.append(f"'evidence' contains ids that are not in this incident (valid ids: {sorted(valid_ids)})")
+        errors.append(
+            f"'evidence' contains ids that are not in this incident (valid ids: {sorted(valid_ids)})"
+        )
     elif not evidence and raw.get("assessment") in ("likely_attack", "likely_benign"):
         errors.append("a decisive assessment must cite at least one alert id in 'evidence'")
 
@@ -137,25 +164,51 @@ def validate_report(raw, detail: dict) -> dict:
         errors.append("'recommended_actions' must be a list of at most 5 items")
         actions = []
     for item in actions:
-        if not isinstance(item, dict) or not isinstance(item.get("action"), str) or item.get("tool") not in ACTION_TOOLS:
-            errors.append(f"each action needs 'action' text and a 'tool' from {sorted(ACTION_TOOLS)}")
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("action"), str)
+            or item.get("tool") not in ACTION_TOOLS
+        ):
+            errors.append(
+                f"each action needs 'action' text and a 'tool' from {sorted(ACTION_TOOLS)}"
+            )
             continue
         tool, target = item["tool"], item.get("target")
         if tool in NEEDS_TARGET:
             if not isinstance(target, str) or not target.strip():
-                dropped.append({"action": _clip(item["action"], 80), "reason": f"{tool} needs a target"})
+                dropped.append(
+                    {"action": _clip(item["action"], 80), "reason": f"{tool} needs a target"}
+                )
                 continue
             if target.strip().lower() not in corpus:
-                dropped.append({"action": _clip(item["action"], 80), "reason": f"target '{_clip(target, 60)}' is not in the incident data"})
+                dropped.append(
+                    {
+                        "action": _clip(item["action"], 80),
+                        "reason": f"target '{_clip(target, 60)}' is not in the incident data",
+                    }
+                )
                 continue
             if tool in ("block_ip", "check_ip"):
                 try:
                     if not ipaddress.ip_address(target.strip()).is_global:
-                        warnings.append(f"{target.strip()} is not a public address; the policy layer would refuse to block it")
+                        warnings.append(
+                            f"{target.strip()} is not a public address; the policy layer would refuse to block it"
+                        )
                 except ValueError:
-                    dropped.append({"action": _clip(item["action"], 80), "reason": "target is not an IP address"})
+                    dropped.append(
+                        {
+                            "action": _clip(item["action"], 80),
+                            "reason": "target is not an IP address",
+                        }
+                    )
                     continue
-        cleaned_actions.append({"action": _clip(item["action"], 200), "tool": tool, "target": _clip(target, 200) if isinstance(target, str) else None})
+        cleaned_actions.append(
+            {
+                "action": _clip(item["action"], 200),
+                "tool": tool,
+                "target": _clip(target, 200) if isinstance(target, str) else None,
+            }
+        )
 
     if errors:
         return out
@@ -163,11 +216,18 @@ def validate_report(raw, detail: dict) -> dict:
     text_fields = [summary] + steps + [a["action"] for a in cleaned_actions] + questions
     out["ungrounded"] = ungrounded_facts("\n".join(text_fields), corpus)
     if out["ungrounded"]:
-        warnings.append("mentions details not found in the incident data: " + ", ".join(out["ungrounded"]))
+        warnings.append(
+            "mentions details not found in the incident data: " + ", ".join(out["ungrounded"])
+        )
     out["report"] = {
-        "assessment": raw["assessment"], "incident_type": raw["incident_type"], "confidence": raw["confidence"],
-        "summary": _clip(summary, 800), "what_happened": [_clip(s, 240) for s in steps], "evidence": evidence,
-        "recommended_actions": cleaned_actions, "questions_for_user": [_clip(q, 200) for q in questions],
+        "assessment": raw["assessment"],
+        "incident_type": raw["incident_type"],
+        "confidence": raw["confidence"],
+        "summary": _clip(summary, 800),
+        "what_happened": [_clip(s, 240) for s in steps],
+        "evidence": evidence,
+        "recommended_actions": cleaned_actions,
+        "questions_for_user": [_clip(q, 200) for q in questions],
     }
     out["ok"] = True
     return out
@@ -185,9 +245,14 @@ def template_report(detail: dict) -> dict:
         "incident_type": "Benign activity" if verdict == "likely_benign" else detail["title"],
         "confidence": "medium" if verdict != "unclear" else "low",
         "summary": f"{detail['title']} on {host}: {detail['alert_count']} alert(s), priority {detail['priority']} (score {score}).",
-        "what_happened": [f"{t['time'][11:]} {t['rule']}: {t['summary']}"[:240] for t in timeline[:5]],
+        "what_happened": [
+            f"{t['time'][11:]} {t['rule']}: {t['summary']}"[:240] for t in timeline[:5]
+        ],
         "evidence": [t["alert_id"] for t in timeline],
-        "recommended_actions": [{"action": step[:200], "tool": "none", "target": None} for step in detail["suggested_next_steps"][:4]],
+        "recommended_actions": [
+            {"action": step[:200], "tool": "none", "target": None}
+            for step in detail["suggested_next_steps"][:4]
+        ],
         "questions_for_user": [],
     }
 
@@ -197,8 +262,12 @@ def prepare_input(detail: dict, mode: str) -> dict:
     timeline = detail["timeline"][:MAX_TIMELINE]
     if mode == "blind":  # alerts only: no priority, score, title or explanation
         return {
-            "hosts": detail["hosts"], "first_alert": detail["first_alert"], "last_alert": detail["last_alert"],
-            "alert_count": detail["alert_count"], "entities": detail["entities"], "timeline": timeline,
+            "hosts": detail["hosts"],
+            "first_alert": detail["first_alert"],
+            "last_alert": detail["last_alert"],
+            "alert_count": detail["alert_count"],
+            "entities": detail["entities"],
+            "timeline": timeline,
         }
     return {**{k: v for k, v in detail.items() if k != "timeline"}, "timeline": timeline}
 
@@ -206,11 +275,17 @@ def prepare_input(detail: dict, mode: str) -> dict:
 def build_messages(detail: dict, mode: str = "informed") -> list[dict]:
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": "Analyze this incident.\n" + wrap_untrusted("incident", prepare_input(detail, mode))},
+        {
+            "role": "user",
+            "content": "Analyze this incident.\n"
+            + wrap_untrusted("incident", prepare_input(detail, mode)),
+        },
     ]
 
 
-def generate_report(provider, detail: dict, mode: str = "informed", retries: int = 1, clock=time.perf_counter) -> dict:
+def generate_report(
+    provider, detail: dict, mode: str = "informed", retries: int = 1, clock=time.perf_counter
+) -> dict:
     start = clock()
     messages = build_messages(detail, mode)
     errors: list[str] = []
@@ -225,35 +300,60 @@ def generate_report(provider, detail: dict, mode: str = "informed", retries: int
         checked = validate_report(parse_json(reply.text), detail)
         if checked["ok"]:
             return {
-                "source": "ai", "mode": mode, "report": checked["report"], "errors": [], "warnings": checked["warnings"],
-                "ungrounded": checked["ungrounded"], "dropped_actions": checked["dropped_actions"],
-                "attempts": attempts, "seconds": clock() - start,
+                "source": "ai",
+                "mode": mode,
+                "report": checked["report"],
+                "errors": [],
+                "warnings": checked["warnings"],
+                "ungrounded": checked["ungrounded"],
+                "dropped_actions": checked["dropped_actions"],
+                "attempts": attempts,
+                "seconds": clock() - start,
             }
         errors = checked["errors"]
         messages = messages + [
             {"role": "assistant", "content": (reply.text or "")[:1500]},
-            {"role": "user", "content": "That reply was not valid: " + "; ".join(errors[:4]) + ". Reply again with ONLY the corrected JSON object."},
+            {
+                "role": "user",
+                "content": "That reply was not valid: "
+                + "; ".join(errors[:4])
+                + ". Reply again with ONLY the corrected JSON object.",
+            },
         ]
     return {
-        "source": "template", "mode": mode, "report": template_report(detail), "errors": errors, "warnings": [],
-        "ungrounded": [], "dropped_actions": [], "attempts": attempts, "seconds": clock() - start,
+        "source": "template",
+        "mode": mode,
+        "report": template_report(detail),
+        "errors": errors,
+        "warnings": [],
+        "ungrounded": [],
+        "dropped_actions": [],
+        "attempts": attempts,
+        "seconds": clock() - start,
     }
 
 
 # ============================================================================ output
-TIER_NOTE = {"read": "runs without asking", "reversible": "asks you to confirm", "disruptive": "asks you to confirm and enter your PIN"}
+TIER_NOTE = {
+    "read": "runs without asking",
+    "reversible": "asks you to confirm",
+    "disruptive": "asks you to confirm and enter your PIN",
+}
 
 
 def render_report(result: dict, detail: dict, tiers: dict | None = None) -> str:
     r, tiers = result["report"], tiers or {}
     lines = [f"{detail['id']}  {detail['priority']} (score {detail['score']})  {detail['title']}"]
     if result["source"] == "template":
-        lines.append("  [no AI report: the model's answer was unusable, showing the rule-based summary instead]")
+        lines.append(
+            "  [no AI report: the model's answer was unusable, showing the rule-based summary instead]"
+        )
         for err in result["errors"][:3]:
             lines.append(f"    reason: {err}")
     lines += [
         f"  Assessment: {r['assessment'].replace('_', ' ').upper()} (confidence {r['confidence']})   Type: {r['incident_type']}",
-        f"  {r['summary']}", "  What happened:",
+        f"  {r['summary']}",
+        "  What happened:",
     ]
     lines += [f"    - {s}" for s in r["what_happened"]] or ["    (nothing listed)"]
     lines.append(f"  Evidence: alert ids {', '.join(map(str, r['evidence'])) or 'none cited'}")
@@ -269,6 +369,9 @@ def render_report(result: dict, detail: dict, tiers: dict | None = None) -> str:
         lines.append(f"  WARNING: {w}")
     for d in result.get("dropped_actions", []):
         lines.append(f"  Dropped suggestion ({d['reason']}): {d['action']}")
-    lines.append("  AI-generated from the incident data. Check it against the timeline before acting." if result["source"] == "ai"
-                 else "  Rule-based summary.")
+    lines.append(
+        "  AI-generated from the incident data. Check it against the timeline before acting."
+        if result["source"] == "ai"
+        else "  Rule-based summary."
+    )
     return "\n".join(lines)

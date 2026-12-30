@@ -36,7 +36,9 @@ def registry():
 def run(gate, registry, tool, args, confirm=True, pin="1234"):
     tools = {k: v for k, v in registry.items() if k != "_calls"}
     return gate.run_tool(
-        tool, args, origin="llm",
+        tool,
+        args,
+        origin="llm",
         confirm=lambda _msg: confirm,
         ask_pin=lambda: pin,
         registry=tools,

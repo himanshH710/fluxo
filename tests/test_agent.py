@@ -39,7 +39,15 @@ def test_file_watcher_reports_create_modify_delete_but_not_baseline(tmp_path):
 def test_process_collector_reports_only_new_processes(monkeypatch):
     def fake(pids):
         return lambda attrs: [
-            SimpleNamespace(info={"pid": p, "name": f"p{p}.exe", "exe": f"C:/p{p}.exe", "username": "u", "create_time": float(p)})
+            SimpleNamespace(
+                info={
+                    "pid": p,
+                    "name": f"p{p}.exe",
+                    "exe": f"C:/p{p}.exe",
+                    "username": "u",
+                    "create_time": float(p),
+                }
+            )
             for p in pids
         ]
 
@@ -56,13 +64,16 @@ def test_process_collector_reports_only_new_processes(monkeypatch):
 def test_listen_port_collector_flags_new_exposed_port(monkeypatch):
     def conns(ports):
         return lambda kind="inet": [
-            SimpleNamespace(status="LISTEN", laddr=SimpleNamespace(ip=ip, port=port), pid=None) for ip, port in ports
+            SimpleNamespace(status="LISTEN", laddr=SimpleNamespace(ip=ip, port=port), pid=None)
+            for ip, port in ports
         ]
 
     collector = network_module.ListenPortCollector("pc")
     monkeypatch.setattr(network_module.psutil, "net_connections", conns([("127.0.0.1", 5000)]))
     assert collector.poll() == []
-    monkeypatch.setattr(network_module.psutil, "net_connections", conns([("127.0.0.1", 5000), ("0.0.0.0", 8765)]))
+    monkeypatch.setattr(
+        network_module.psutil, "net_connections", conns([("127.0.0.1", 5000), ("0.0.0.0", 8765)])
+    )
     events = collector.poll()
     assert events[0]["data"]["port"] == 8765 and events[0]["data"]["exposed"] is True
 
@@ -85,7 +96,9 @@ def test_failed_logon_collector_baseline_then_new_and_graceful_failure():
     events = collector.poll()
     assert len(events) == 1 and events[0]["type"] == "failed_logon"
 
-    denied = FailedLogonCollector("pc", runner=lambda: SimpleNamespace(returncode=5, stdout="", stderr="denied"))
+    denied = FailedLogonCollector(
+        "pc", runner=lambda: SimpleNamespace(returncode=5, stdout="", stderr="denied")
+    )
     assert denied.poll() == []
 
 
@@ -101,7 +114,11 @@ def test_run_cycle_stores_alert_that_the_assistant_tool_can_read(tmp_path):
     events, alerts = agent_run.run_cycle([watcher], engine)
     assert len(events) == 25 and [a["rule"] for a in alerts] == ["MASS_FILE_CHANGE"]
     stored = recent_alerts(limit=5)
-    assert stored[0]["rule"] == "MASS_FILE_CHANGE" and stored[0]["mitre"] == "T1486" and stored[0]["tactic"] == "impact"
+    assert (
+        stored[0]["rule"] == "MASS_FILE_CHANGE"
+        and stored[0]["mitre"] == "T1486"
+        and stored[0]["tactic"] == "impact"
+    )
 
 
 def test_broken_collector_does_not_stop_the_agent(capsys):

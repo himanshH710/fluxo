@@ -11,7 +11,6 @@ docs that this code follows:
 List the models your key can use:  python -m brain.providers.gemini --list
 """
 
-import json
 import os
 import sys
 
@@ -32,7 +31,9 @@ def to_gemini_schema(schema: dict) -> dict:
         if key in schema:
             out[key] = schema[key]
     if "properties" in schema:
-        out["properties"] = {name: to_gemini_schema(sub) for name, sub in schema["properties"].items()}
+        out["properties"] = {
+            name: to_gemini_schema(sub) for name, sub in schema["properties"].items()
+        }
     if "items" in schema:
         out["items"] = to_gemini_schema(schema["items"])
     return out
@@ -75,7 +76,12 @@ def convert_messages(messages: list[dict]) -> tuple[str, list[dict]]:
                 first_call = True
                 for call in message.get("tool_calls") or []:
                     fn = call.get("function", {})
-                    part = {"functionCall": {"name": fn.get("name", ""), "args": fn.get("arguments") or {}}}
+                    part = {
+                        "functionCall": {
+                            "name": fn.get("name", ""),
+                            "args": fn.get("arguments") or {},
+                        }
+                    }
                     if first_call:
                         part["thoughtSignature"] = PLACEHOLDER_SIGNATURE
                         first_call = False
@@ -108,7 +114,10 @@ class GeminiProvider(LLMProvider):
         if not self.api_key:
             return False, "GEMINI_API_KEY is not set (put it in the .env file)."
         if looks_like_placeholder(self.api_key):
-            return False, "GEMINI_API_KEY still contains placeholder text; put the real key in .env."
+            return (
+                False,
+                "GEMINI_API_KEY still contains placeholder text; put the real key in .env.",
+            )
         if not self.model:
             return False, "GEMINI_MODEL is not set. Run: python -m brain.providers.gemini --list"
         try:
@@ -120,7 +129,10 @@ class GeminiProvider(LLMProvider):
         if r.status_code in (400, 401, 403):
             return False, f"Gemini rejected the API key (HTTP {r.status_code}): {_error_text(r)}"
         if r.status_code == 404:
-            return False, f"Model '{self.model}' not found. Run: python -m brain.providers.gemini --list"
+            return (
+                False,
+                f"Model '{self.model}' not found. Run: python -m brain.providers.gemini --list",
+            )
         return False, f"Gemini check failed (HTTP {r.status_code}): {_error_text(r)}"
 
     def chat(self, messages: list[dict], tools: list[dict]) -> LLMReply:
@@ -155,7 +167,9 @@ class GeminiProvider(LLMProvider):
         if r.status_code >= 500:
             raise ProviderUnavailable(f"Gemini service error (HTTP {r.status_code})")
         if r.status_code != 200:
-            raise RuntimeError(f"Gemini rejected the request (HTTP {r.status_code}): {_error_text(r)}")
+            raise RuntimeError(
+                f"Gemini rejected the request (HTTP {r.status_code}): {_error_text(r)}"
+            )
         return self._parse(r.json())
 
     @staticmethod
@@ -192,7 +206,9 @@ def _list_models() -> int:
     while True:
         params = {"pageSize": 100, **({"pageToken": token} if token else {})}
         try:
-            r = requests.get(f"{BASE_URL}/models", headers={"x-goog-api-key": key}, params=params, timeout=20)
+            r = requests.get(
+                f"{BASE_URL}/models", headers={"x-goog-api-key": key}, params=params, timeout=20
+            )
         except requests.RequestException as e:
             print(f"Request failed: {e}")
             return 1
@@ -201,7 +217,10 @@ def _list_models() -> int:
             return 1
         data = r.json()
         for m in data.get("models", []):
-            if "generateContent" in m.get("supportedGenerationMethods", []) and "gemini" in m["name"]:
+            if (
+                "generateContent" in m.get("supportedGenerationMethods", [])
+                and "gemini" in m["name"]
+            ):
                 names.append(m["name"].removeprefix("models/"))
         token = data.get("nextPageToken")
         if not token:
@@ -209,7 +228,9 @@ def _list_models() -> int:
     print("Models that support generateContent for your key:")
     for name in sorted(names):
         print(f"  {name}")
-    print("\nPut your choice in .env as GEMINI_MODEL=<name>. Flash or Flash-Lite names are usually the cheapest.")
+    print(
+        "\nPut your choice in .env as GEMINI_MODEL=<name>. Flash or Flash-Lite names are usually the cheapest."
+    )
     return 0
 
 

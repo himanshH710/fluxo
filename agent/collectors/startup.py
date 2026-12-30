@@ -25,7 +25,7 @@ def parse_target(command: str) -> tuple[str, bool]:
     match = _QUOTED.match(command) or _BARE.match(command)
     if match:
         target = match.group(1)
-        return target, len(command) > match.end() and bool(command[match.end():].strip(' "'))
+        return target, len(command) > match.end() and bool(command[match.end() :].strip(' "'))
     parts = command.split(None, 1)
     return (parts[0] if parts else ""), len(parts) > 1
 
@@ -52,8 +52,10 @@ def _default_reader() -> dict[tuple[str, str], str]:
         except OSError:
             continue
     folders = {
-        "user Startup folder": Path(os.environ.get("APPDATA", "")) / r"Microsoft\Windows\Start Menu\Programs\Startup",
-        "all-users Startup folder": Path(os.environ.get("PROGRAMDATA", "")) / r"Microsoft\Windows\Start Menu\Programs\StartUp",
+        "user Startup folder": Path(os.environ.get("APPDATA", ""))
+        / r"Microsoft\Windows\Start Menu\Programs\Startup",
+        "all-users Startup folder": Path(os.environ.get("PROGRAMDATA", ""))
+        / r"Microsoft\Windows\Start Menu\Programs\StartUp",
     }
     for label, folder in folders.items():
         if folder.is_dir():
@@ -79,7 +81,11 @@ class StartupEntryCollector:
         for loc, name, command in sorted(keys - self._seen):
             target, has_args = parse_target(command)
             events.append(
-                make_event("startup_entry_new", self.host, {"location": loc, "name": name, "target": target, "has_args": has_args})
+                make_event(
+                    "startup_entry_new",
+                    self.host,
+                    {"location": loc, "name": name, "target": target, "has_args": has_args},
+                )
             )
         self._seen = keys
         return events

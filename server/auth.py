@@ -32,9 +32,13 @@ def hash_token(token: str) -> str:
 def register_agent(name: str, host: str, scopes: tuple[str, ...] = ("ingest",)) -> tuple[str, str]:
     """Create an agent; returns (agent_id, token). The token cannot be recovered later."""
     if not _NAME.match(name):
-        raise ValueError("name may contain letters, digits, dot, dash and underscore (1 to 64 characters)")
+        raise ValueError(
+            "name may contain letters, digits, dot, dash and underscore (1 to 64 characters)"
+        )
     if not host.strip() or len(host) > 255 or not host.isprintable():
-        raise ValueError("host must be the computer name the agent reports (1 to 255 printable characters)")
+        raise ValueError(
+            "host must be the computer name the agent reports (1 to 255 printable characters)"
+        )
     unknown = set(scopes) - SCOPES
     if unknown or not scopes:
         raise ValueError(f"scopes must be a non-empty subset of {sorted(SCOPES)}")

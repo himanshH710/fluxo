@@ -11,7 +11,7 @@ import datetime as dt
 import ipaddress
 import re
 import uuid
-from typing import Literal, Optional, Union
+from typing import Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -36,7 +36,7 @@ class EventMeta(_Strict):
     category: Literal["process", "network", "authentication", "file", "registry", "host"]
     type: Literal["start", "creation", "change", "deletion", "info"]
     action: str = Field(pattern=r"^[a-z_]{1,40}$")
-    outcome: Optional[Literal["success", "failure"]] = None
+    outcome: Literal["success", "failure"] | None = None
 
 
 class Host(_Strict):
@@ -45,9 +45,9 @@ class Host(_Strict):
 
 
 class Process(_Strict):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=260)
-    pid: Optional[int] = Field(default=None, ge=0, le=4_194_304)
-    executable: Optional[str] = Field(default=None, min_length=1, max_length=1024)
+    name: str | None = Field(default=None, min_length=1, max_length=260)
+    pid: int | None = Field(default=None, ge=0, le=4_194_304)
+    executable: str | None = Field(default=None, min_length=1, max_length=1024)
     _ok = field_validator("name", "executable")(lambda v: v if v is None else _printable(v))
 
 
@@ -57,9 +57,9 @@ class User(_Strict):
 
 
 class FileInfo(_Strict):
-    path: Optional[str] = Field(default=None, min_length=1, max_length=1024)
-    directory: Optional[str] = Field(default=None, min_length=1, max_length=1024)
-    sha256: Optional[str] = None
+    path: str | None = Field(default=None, min_length=1, max_length=1024)
+    directory: str | None = Field(default=None, min_length=1, max_length=1024)
+    sha256: str | None = None
     _ok = field_validator("path", "directory")(lambda v: v if v is None else _printable(v))
 
     @field_validator("sha256")
@@ -71,8 +71,8 @@ class FileInfo(_Strict):
 
 
 class Endpoint(_Strict):
-    ip: Optional[str] = None
-    port: Optional[int] = Field(default=None, ge=0, le=65535)
+    ip: str | None = None
+    port: int | None = Field(default=None, ge=0, le=65535)
 
     @field_validator("ip")
     @classmethod
@@ -83,8 +83,8 @@ class Endpoint(_Strict):
 
 
 class Registry(_Strict):
-    path: Optional[str] = Field(default=None, min_length=1, max_length=512)
-    value: Optional[str] = Field(default=None, min_length=1, max_length=260)
+    path: str | None = Field(default=None, min_length=1, max_length=512)
+    value: str | None = Field(default=None, min_length=1, max_length=260)
     _ok = field_validator("path", "value")(lambda v: v if v is None else _printable(v))
 
 
@@ -93,12 +93,12 @@ class NormalizedEvent(_Strict):
     timestamp: dt.datetime = Field(alias="@timestamp")
     event: EventMeta
     host: Host
-    process: Optional[Process] = None
-    user: Optional[User] = None
-    file: Optional[FileInfo] = None
-    source: Optional[Endpoint] = None
-    destination: Optional[Endpoint] = None
-    registry: Optional[Registry] = None
+    process: Process | None = None
+    user: User | None = None
+    file: FileInfo | None = None
+    source: Endpoint | None = None
+    destination: Endpoint | None = None
+    registry: Registry | None = None
     fluxo: dict[str, Scalar] = Field(default_factory=dict)
     schema_version: Literal["1"] = SCHEMA_VERSION
 
@@ -108,8 +108,10 @@ class NormalizedEvent(_Strict):
     @classmethod
     def _utc(cls, v):
         if v.tzinfo is None:
-            raise ValueError("timestamp must include a time zone (use UTC, for example 2026-12-23T10:00:00Z)")
-        return v.astimezone(dt.timezone.utc)
+            raise ValueError(
+                "timestamp must include a time zone (use UTC, for example 2026-12-23T10:00:00Z)"
+            )
+        return v.astimezone(dt.UTC)
 
     @field_validator("fluxo")
     @classmethod
@@ -128,19 +130,76 @@ class NormalizedEvent(_Strict):
 
 # internal event type -> (ECS category, ECS type, outcome, {internal field: ECS path})
 MAPPING = {
-    "process_start": ("process", "start", None, {"pid": "process.pid", "name": "process.name", "exe": "process.executable", "user": "user.name"}),
-    "listen_port_new": ("network", "start", None, {"process": "process.name", "address": "source.ip", "port": "source.port"}),
-    "failed_logon": ("authentication", "start", "failure", {"user": "user.name", "ip": "source.ip"}),
-    "file_created": ("file", "creation", None, {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"}),
-    "file_modified": ("file", "change", None, {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"}),
-    "file_deleted": ("file", "deletion", None, {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"}),
-    "startup_entry_new": ("registry", "creation", None, {"location": "registry.path", "name": "registry.value", "target": "process.executable"}),
+    "process_start": (
+        "process",
+        "start",
+        None,
+        {
+            "pid": "process.pid",
+            "name": "process.name",
+            "exe": "process.executable",
+            "user": "user.name",
+        },
+    ),
+    "listen_port_new": (
+        "network",
+        "start",
+        None,
+        {"process": "process.name", "address": "source.ip", "port": "source.port"},
+    ),
+    "failed_logon": (
+        "authentication",
+        "start",
+        "failure",
+        {"user": "user.name", "ip": "source.ip"},
+    ),
+    "file_created": (
+        "file",
+        "creation",
+        None,
+        {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"},
+    ),
+    "file_modified": (
+        "file",
+        "change",
+        None,
+        {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"},
+    ),
+    "file_deleted": (
+        "file",
+        "deletion",
+        None,
+        {"root": "file.directory", "path": "file.path", "sha256": "file.sha256"},
+    ),
+    "startup_entry_new": (
+        "registry",
+        "creation",
+        None,
+        {"location": "registry.path", "name": "registry.value", "target": "process.executable"},
+    ),
     "usb_device_new": ("host", "info", None, {}),
     "outbound_spike": ("network", "info", None, {}),
-    "suricata_alert": ("network", "info", None, {"src_ip": "source.ip", "src_port": "source.port", "dst_ip": "destination.ip", "dst_port": "destination.port"}),
+    "suricata_alert": (
+        "network",
+        "info",
+        None,
+        {
+            "src_ip": "source.ip",
+            "src_port": "source.port",
+            "dst_ip": "destination.ip",
+            "dst_port": "destination.port",
+        },
+    ),
 }
 KNOWN_ACTIONS = set(MAPPING)
-_SECTION_MODELS = {"process": Process, "user": User, "file": FileInfo, "source": Endpoint, "destination": Endpoint, "registry": Registry}
+_SECTION_MODELS = {
+    "process": Process,
+    "user": User,
+    "file": FileInfo,
+    "source": Endpoint,
+    "destination": Endpoint,
+    "registry": Registry,
+}
 
 
 def _fits(section: str, name: str, value) -> bool:
@@ -170,15 +229,25 @@ def to_normalized(event: dict, event_id: str | None = None) -> dict:
     meta = {"kind": "event", "category": category, "type": etype, "action": event["type"]}
     if outcome:
         meta["outcome"] = outcome
-    timestamp = dt.datetime.fromtimestamp(event["ts"], dt.timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
-    body = {"event_id": event_id or str(uuid.uuid4()), "@timestamp": timestamp, "event": meta,
-            "host": {"name": event["host"]}, **sections, "schema_version": SCHEMA_VERSION}
+    timestamp = (
+        dt.datetime.fromtimestamp(event["ts"], dt.UTC)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
+    body = {
+        "event_id": event_id or str(uuid.uuid4()),
+        "@timestamp": timestamp,
+        "event": meta,
+        "host": {"name": event["host"]},
+        **sections,
+        "schema_version": SCHEMA_VERSION,
+    }
     if bag:
         body["fluxo"] = bag
     return body
 
 
-def from_normalized(raw: Union[dict, NormalizedEvent]) -> dict:
+def from_normalized(raw: dict | NormalizedEvent) -> dict:
     """Normalized event -> internal event dict used by the detection engine."""
     event = raw if isinstance(raw, NormalizedEvent) else NormalizedEvent.model_validate(raw)
     action = event.event.action
@@ -192,4 +261,9 @@ def from_normalized(raw: Union[dict, NormalizedEvent]) -> dict:
         if value is not None:
             data[internal] = value
     data.update(event.fluxo)
-    return {"ts": event.timestamp.timestamp(), "type": action, "host": event.host.name, "data": data}
+    return {
+        "ts": event.timestamp.timestamp(),
+        "type": action,
+        "host": event.host.name,
+        "data": data,
+    }

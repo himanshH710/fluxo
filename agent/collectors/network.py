@@ -27,7 +27,9 @@ class ListenPortCollector:
             connections = psutil.net_connections(kind="inet")
         except (psutil.AccessDenied, PermissionError):
             if not self._warned:
-                print("[warn] Not allowed to list network connections; run as administrator for this check.")
+                print(
+                    "[warn] Not allowed to list network connections; run as administrator for this check."
+                )
                 self._warned = True
             return None
         found = {}
@@ -51,7 +53,12 @@ class ListenPortCollector:
                 make_event(
                     "listen_port_new",
                     self.host,
-                    {"address": ip, "port": port, "process": _process_name(pid), "exposed": ip not in LOOPBACK},
+                    {
+                        "address": ip,
+                        "port": port,
+                        "process": _process_name(pid),
+                        "exposed": ip not in LOOPBACK,
+                    },
                 )
             )
         self._seen = set(current)

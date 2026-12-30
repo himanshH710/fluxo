@@ -9,10 +9,9 @@ Authentication: same bearer tokens as the ingest API. Paste your agent token
 on the login page; it's stored in a session cookie and sent with every request.
 """
 
-import json
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jinja2
@@ -27,11 +26,10 @@ from core.detection.incidents import current_incidents, incident_detail
 from core.playbooks import find_matching_playbooks, load_playbooks, run_playbook
 from core.store.db import get_actions, get_alerts
 from policy.audit import AuditLog
-from policy.gate import PolicyGate, TIER_RULES
-from server.auth import Agent, authenticate, hash_token
-from tools.query.recent_alerts import recent_alerts
+from policy.gate import TIER_RULES, PolicyGate
+from server.auth import Agent, authenticate
 from tools.query.recent_incidents import recent_incidents
-from tools.registry import REGISTRY, DESCRIBERS
+from tools.registry import REGISTRY
 
 TEMPLATES_DIR = Path(__file__).with_name("templates")
 jinja_env = jinja2.Environment(
@@ -48,7 +46,11 @@ def render_template(name: str, **context) -> HTMLResponse:
 
 @dataclass
 class DashboardConfig:
-    audit_path: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "logs" / "dashboard_audit.jsonl")
+    audit_path: Path = field(
+        default_factory=lambda: (
+            Path(__file__).resolve().parent.parent / "logs" / "dashboard_audit.jsonl"
+        )
+    )
     secret_key: str = field(default_factory=lambda: secrets.token_hex(32))
     session_max_age: int = 8 * 3600  # 8 hours
 
@@ -96,9 +98,7 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
     def login(request: Request, token: str = Form(...)):
         agent = authenticate(token)
         if agent is None:
-            return render_template(
-                "login.html", request=request, error="invalid or revoked token"
-            )
+            return render_template("login.html", request=request, error="invalid or revoked token")
         request.session["token"] = token
         request.session["agent_id"] = agent.agent_id
         request.session["agent_name"] = agent.name
@@ -210,7 +210,10 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
         results = []
         for alert, inc in pb_matches:
             presults = run_playbook(
-                pb, alert, inc, gate,
+                pb,
+                alert,
+                inc,
+                gate,
                 confirm_fn=lambda text: True,
                 ask_pin_fn=lambda: "",
                 registry=REGISTRY,
@@ -240,20 +243,22 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
     @app.get("/api/chart/incidents-over-time", response_class=JSONResponse)
     def chart_incidents_over_time(agent=Depends(require_agent)):
         """Alert count per day for the last 7 days."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         rows = get_alerts(limit=500)
         daily = {}
         for i in range(7):
             day = (now - timedelta(days=6 - i)).strftime("%Y-%m-%d")
             daily[day] = 0
         for r in rows:
-            day = datetime.fromtimestamp(r["ts"], tz=timezone.utc).strftime("%Y-%m-%d")
+            day = datetime.fromtimestamp(r["ts"], tz=UTC).strftime("%Y-%m-%d")
             if day in daily:
                 daily[day] += 1
-        return JSONResponse(content={
-            "labels": list(daily.keys()),
-            "data": list(daily.values()),
-        })
+        return JSONResponse(
+            content={
+                "labels": list(daily.keys()),
+                "data": list(daily.values()),
+            }
+        )
 
     @app.get("/api/chart/technique-distribution", response_class=JSONResponse)
     def chart_technique_distribution(agent=Depends(require_agent)):
@@ -266,10 +271,12 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
                 techniques[mitre] = techniques.get(mitre, 0) + 1
         # Sort by count desc, take top 10
         sorted_tech = sorted(techniques.items(), key=lambda x: x[1], reverse=True)[:10]
-        return JSONResponse(content={
-            "labels": [t[0] for t in sorted_tech],
-            "data": [t[1] for t in sorted_tech],
-        })
+        return JSONResponse(
+            content={
+                "labels": [t[0] for t in sorted_tech],
+                "data": [t[1] for t in sorted_tech],
+            }
+        )
 
     @app.get("/api/chart/source-distribution", response_class=JSONResponse)
     def chart_source_distribution(agent=Depends(require_agent)):
@@ -289,14 +296,16 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
         rows = get_alerts(limit=10)
         result = []
         for r in rows:
-            result.append({
-                "id": r["id"],
-                "time": datetime.fromtimestamp(r["ts"], tz=timezone.utc).strftime("%H:%M:%S"),
-                "severity": r["severity"],
-                "rule": r["rule"],
-                "host": r["host"],
-                "summary": r["summary"][:80],
-            })
+            result.append(
+                {
+                    "id": r["id"],
+                    "time": datetime.fromtimestamp(r["ts"], tz=UTC).strftime("%H:%M:%S"),
+                    "severity": r["severity"],
+                    "rule": r["rule"],
+                    "host": r["host"],
+                    "summary": r["summary"][:80],
+                }
+            )
         return JSONResponse(content=result)
 
     @app.get("/api/chart/incident-priorities", response_class=JSONResponse)

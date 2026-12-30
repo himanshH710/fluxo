@@ -29,7 +29,9 @@ from core.store.db import PROJECT_ROOT, prune_events
 from notifications.webhooks import notify_incidents
 
 
-def run_cycle(collectors: list, engine: DetectionEngine, enricher=enrich_targets) -> tuple[list, list]:
+def run_cycle(
+    collectors: list, engine: DetectionEngine, enricher=enrich_targets
+) -> tuple[list, list]:
     """Poll every collector once, store events, run rules, enrich and store alerts."""
     events = []
     for collector in collectors:
@@ -54,7 +56,9 @@ def announce_incidents(seen: dict, notify=None) -> list[str]:
         if inc["status"] == "closed" or seen.get(inc["key"]) == signature:
             continue
         seen[inc["key"]] = signature
-        lines.append(f"[INCIDENT {inc['priority']}] {inc['id']} score {inc['score']}: {inc['title']} ({len(inc['alert_ids'])} alerts)")
+        lines.append(
+            f"[INCIDENT {inc['priority']}] {inc['id']} score {inc['score']}: {inc['title']} ({len(inc['alert_ids'])} alerts)"
+        )
         new_incidents.append(inc)
     if notify and new_incidents:
         try:
@@ -64,10 +68,15 @@ def announce_incidents(seen: dict, notify=None) -> list[str]:
     return lines
 
 
-def build_collectors(host: str, watch: str, auth_logs: bool = False, suricata: bool = False) -> list:
+def build_collectors(
+    host: str, watch: str, auth_logs: bool = False, suricata: bool = False
+) -> list:
     collectors = [
-        ProcessCollector(host), ListenPortCollector(host), FileWatcher(watch, host),
-        UsbCollector(host), OutboundVolumeCollector(host),
+        ProcessCollector(host),
+        ListenPortCollector(host),
+        FileWatcher(watch, host),
+        UsbCollector(host),
+        OutboundVolumeCollector(host),
     ]
     if sys.platform == "win32":
         collectors.append(StartupEntryCollector(host))
@@ -101,15 +110,21 @@ def _read_token(path: str | None) -> str:
 
 def main_remote(args, host: str, collectors: list) -> int:
     try:
-        transport = Transport(args.server, _read_token(args.token_file), PROJECT_ROOT / "data" / "spool.jsonl",
-                              allow_insecure=args.allow_insecure_http)
+        transport = Transport(
+            args.server,
+            _read_token(args.token_file),
+            PROJECT_ROOT / "data" / "spool.jsonl",
+            allow_insecure=args.allow_insecure_http,
+        )
     except (ValueError, OSError) as e:
         print(f"Cannot start in server mode: {e}")
         return 2
     print(f"Fluxo agent on {host} (server mode)")
     print(f"  sending to   : {args.server}")
     print(f"  watching     : {Path(args.watch).resolve()}")
-    print(f"  interval     : {max(1.0, args.interval):g}s   (events waiting from earlier: {transport.pending()})")
+    print(
+        f"  interval     : {max(1.0, args.interval):g}s   (events waiting from earlier: {transport.pending()})"
+    )
     run_cycle_remote(collectors, transport)  # first cycle only records a baseline
     print("Baseline recorded. Sending events... (Ctrl+C to stop)")
     last_status = "ok"
@@ -118,7 +133,9 @@ def main_remote(args, host: str, collectors: list) -> int:
             time.sleep(max(1.0, args.interval))
             events, result = run_cycle_remote(collectors, transport)
             if result["sent"] or result["status"] != last_status:
-                print(f"[{result['status']}] sent {result['sent']}, rejected {result['rejected']}, waiting {result['pending']}")
+                print(
+                    f"[{result['status']}] sent {result['sent']}, rejected {result['rejected']}, waiting {result['pending']}"
+                )
             last_status = result["status"]
     except KeyboardInterrupt:
         print("\nAgent stopped. Unsent events stay in data\\spool.jsonl and go out next time.")
@@ -128,15 +145,36 @@ def main_remote(args, host: str, collectors: list) -> int:
 def main() -> int:
     load_env()
     for name in placeholder_keys():
-        print(f"[warn] {name} in .env still contains placeholder text. Replace it with your real key.")
+        print(
+            f"[warn] {name} in .env still contains placeholder text. Replace it with your real key."
+        )
     parser = argparse.ArgumentParser(description="Fluxo endpoint agent")
-    parser.add_argument("--watch", default=str(PROJECT_ROOT / "data" / "watched"), help="folder to monitor")
-    parser.add_argument("--interval", type=float, default=5.0, help="seconds between checks (minimum 1)")
-    parser.add_argument("--auth-logs", action="store_true", help="also watch failed Windows logons (needs administrator)")
-    parser.add_argument("--server", help="send events to a Fluxo server instead of detecting locally, e.g. http://127.0.0.1:8000")
-    parser.add_argument("--token-file", help="file holding the agent token (or set FLUXO_AGENT_TOKEN)")
-    parser.add_argument("--allow-insecure-http", action="store_true", help="allow plain HTTP to another machine (lab only)")
-    parser.add_argument("--suricata", action="store_true", help="also tail Suricata EVE JSON alerts (Linux only)")
+    parser.add_argument(
+        "--watch", default=str(PROJECT_ROOT / "data" / "watched"), help="folder to monitor"
+    )
+    parser.add_argument(
+        "--interval", type=float, default=5.0, help="seconds between checks (minimum 1)"
+    )
+    parser.add_argument(
+        "--auth-logs",
+        action="store_true",
+        help="also watch failed Windows logons (needs administrator)",
+    )
+    parser.add_argument(
+        "--server",
+        help="send events to a Fluxo server instead of detecting locally, e.g. http://127.0.0.1:8000",
+    )
+    parser.add_argument(
+        "--token-file", help="file holding the agent token (or set FLUXO_AGENT_TOKEN)"
+    )
+    parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="allow plain HTTP to another machine (lab only)",
+    )
+    parser.add_argument(
+        "--suricata", action="store_true", help="also tail Suricata EVE JSON alerts (Linux only)"
+    )
     args = parser.parse_args()
     interval = max(1.0, args.interval)
 

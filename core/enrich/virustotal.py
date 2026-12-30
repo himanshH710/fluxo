@@ -33,7 +33,10 @@ def lookup_hash(sha256: str) -> dict:
     if not key:
         return {"status": "unavailable", "reason": "VIRUSTOTAL_API_KEY is not set"}
     if looks_like_placeholder(key):
-        return {"status": "unavailable", "reason": "VIRUSTOTAL_API_KEY still contains placeholder text; put the real key in .env"}
+        return {
+            "status": "unavailable",
+            "reason": "VIRUSTOTAL_API_KEY still contains placeholder text; put the real key in .env",
+        }
 
     found_key, missing_key = f"virustotal:{sha256}", f"virustotal:missing:{sha256}"
     hit = cache.get(found_key, TTL_SECONDS) or cache.get(missing_key, NOT_FOUND_TTL_SECONDS)
@@ -42,9 +45,15 @@ def lookup_hash(sha256: str) -> dict:
 
     cap = int(os.getenv("ENRICH_VIRUSTOTAL_DAILY_CAP", "450"))
     if cache.calls_today("virustotal") >= cap:
-        return {"status": "rate_limited", "reason": f"daily cap of {cap} VirusTotal lookups reached"}
+        return {
+            "status": "rate_limited",
+            "reason": f"daily cap of {cap} VirusTotal lookups reached",
+        }
     if cache.calls_since("virustotal", 60) >= PER_MINUTE:
-        return {"status": "rate_limited", "reason": "VirusTotal free tier allows 4 lookups per minute; try again shortly"}
+        return {
+            "status": "rate_limited",
+            "reason": "VirusTotal free tier allows 4 lookups per minute; try again shortly",
+        }
 
     cache.record_call("virustotal")
     try:
@@ -59,7 +68,10 @@ def lookup_hash(sha256: str) -> dict:
     if r.status_code == 429:
         return {"status": "rate_limited", "reason": "VirusTotal rate limit reached (HTTP 429)"}
     if r.status_code in (401, 403):
-        return {"status": "error", "reason": f"VirusTotal rejected the API key (HTTP {r.status_code})"}
+        return {
+            "status": "error",
+            "reason": f"VirusTotal rejected the API key (HTTP {r.status_code})",
+        }
     if r.status_code != 200:
         return {"status": "error", "reason": f"VirusTotal returned HTTP {r.status_code}"}
     try:

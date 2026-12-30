@@ -17,7 +17,11 @@ def enrich_targets(targets: list[dict]) -> list[dict]:
             result = lookup_ip(value)
         elif kind == "file_hash":
             digest = sha256_file(value)
-            result = lookup_hash(digest) if digest else {"status": "unavailable", "reason": "could not read the file"}
+            result = (
+                lookup_hash(digest)
+                if digest
+                else {"status": "unavailable", "reason": "could not read the file"}
+            )
         else:
             continue
         results.append({"kind": kind, "target": value, **result})

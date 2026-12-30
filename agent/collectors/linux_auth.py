@@ -7,7 +7,6 @@ Linux; no-op on Windows.
 
 import os
 import re
-import sys
 
 from agent.events import make_event
 

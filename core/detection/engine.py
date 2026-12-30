@@ -14,7 +14,15 @@ RULES_DIR = Path(__file__).with_name("rules")
 SEVERITIES = {"low", "medium", "high", "critical"}
 OPS = {"equals", "contains_any", "in", "not_in", "not_contains_any"}
 ENRICH_KINDS = {"ip", "file_hash"}
-TACTICS = {"initial-access", "execution", "persistence", "credential-access", "command-and-control", "exfiltration", "impact"}
+TACTICS = {
+    "initial-access",
+    "execution",
+    "persistence",
+    "credential-access",
+    "command-and-control",
+    "exfiltration",
+    "impact",
+}
 
 # Which event fields identify "things" an alert is about. Alerts that share one of these
 # are linked into the same incident (see incidents.py).
@@ -97,7 +105,11 @@ def _validate(raw: dict, filename: str) -> dict:
         **raw,
     }
     for spec in rule["enrich"]:
-        if not isinstance(spec, dict) or spec.get("kind") not in ENRICH_KINDS or "field" not in spec:
+        if (
+            not isinstance(spec, dict)
+            or spec.get("kind") not in ENRICH_KINDS
+            or "field" not in spec
+        ):
             fail(f"bad enrich entry {spec!r}; each needs kind ({sorted(ENRICH_KINDS)}) and field")
     for cond in rule["where"]:
         if not {"field", "op", "value"} <= set(cond) or cond["op"] not in OPS:

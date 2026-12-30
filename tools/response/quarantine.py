@@ -32,15 +32,25 @@ def quarantine_file(path: str, *, roots=None, quarantine_dir=None) -> dict:
 
     digest = sha256_file(str(target))
     quarantine_dir.mkdir(parents=True, exist_ok=True)
-    stored = quarantine_dir / f"{int(time.time())}_{(digest or 'nohash')[:8]}_{target.name}.quarantined"
+    stored = (
+        quarantine_dir / f"{int(time.time())}_{(digest or 'nohash')[:8]}_{target.name}.quarantined"
+    )
     try:
         shutil.move(str(target), str(stored))
     except OSError as e:
         return {"status": "error", "reason": f"could not move the file ({type(e).__name__})"}
     action_id = add_action(
-        "quarantine_file", str(target), {"original": str(target), "stored": str(stored), "sha256": digest}
+        "quarantine_file",
+        str(target),
+        {"original": str(target), "stored": str(stored), "sha256": digest},
     )
-    return {"status": "ok", "quarantined": target.name, "journal_id": action_id, "sha256": digest, "undo": "restore_file"}
+    return {
+        "status": "ok",
+        "quarantined": target.name,
+        "journal_id": action_id,
+        "sha256": digest,
+        "undo": "restore_file",
+    }
 
 
 def restore_file(action_id: int, *, roots=None) -> dict:
@@ -57,7 +67,10 @@ def restore_file(action_id: int, *, roots=None) -> dict:
     if not _inside(original.resolve(), roots):
         return {"status": "error", "reason": "the original location is no longer an allowed folder"}
     if original.exists():
-        return {"status": "error", "reason": "a file already exists at the original location; not overwriting"}
+        return {
+            "status": "error",
+            "reason": "a file already exists at the original location; not overwriting",
+        }
     original.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(stored), str(original))
     set_action_status(action_id, "undone")

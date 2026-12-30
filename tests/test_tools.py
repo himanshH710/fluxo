@@ -74,7 +74,12 @@ def test_ollama_parses_tool_calls(monkeypatch):
                     "content": "",
                     "tool_calls": [
                         {"function": {"name": "recent_alerts", "arguments": {"limit": 3}}},
-                        {"function": {"name": "list_processes", "arguments": json.dumps({"name_contains": "py"})}},
+                        {
+                            "function": {
+                                "name": "list_processes",
+                                "arguments": json.dumps({"name_contains": "py"}),
+                            }
+                        },
                     ],
                 }
             }
@@ -102,8 +107,14 @@ def test_run_turn_calls_tool_through_gate_then_answers(gate):
     add_alert("high", "SSH_BRUTE_FORCE", "pc", "many failures", ts=1000)
     provider = FakeProvider(
         [
-            LLMReply("", [ToolCall("recent_alerts", {"limit": 5})], {"role": "assistant", "content": ""}),
-            LLMReply("There is one high alert.", [], {"role": "assistant", "content": "There is one high alert."}),
+            LLMReply(
+                "", [ToolCall("recent_alerts", {"limit": 5})], {"role": "assistant", "content": ""}
+            ),
+            LLMReply(
+                "There is one high alert.",
+                [],
+                {"role": "assistant", "content": "There is one high alert."},
+            ),
         ]
     )
     messages = [{"role": "user", "content": "any alerts?"}]
@@ -122,7 +133,9 @@ def test_unexposed_tool_is_blocked_without_prompting_user(gate, monkeypatch):
     provider = FakeProvider(
         [
             LLMReply("", [ToolCall("format_disk", {})], {"role": "assistant", "content": ""}),
-            LLMReply("Could not do that.", [], {"role": "assistant", "content": "Could not do that."}),
+            LLMReply(
+                "Could not do that.", [], {"role": "assistant", "content": "Could not do that."}
+            ),
         ]
     )
     messages = [{"role": "user", "content": "kill it"}]
@@ -153,9 +166,17 @@ def test_coerce_turns_numeric_text_into_numbers_and_drops_empties():
 
 def test_invalid_arguments_return_schema_hint_and_model_can_retry(gate):
     add_alert("high", "SSH_BRUTE_FORCE", "pc", "many failures", ts=1000)
-    bad = LLMReply("", [ToolCall("recent_alerts", {"limit": "50", "min_severity": "urgent"})], {"role": "assistant", "content": ""})
-    good = LLMReply("", [ToolCall("recent_alerts", {"limit": 5})], {"role": "assistant", "content": ""})
-    done = LLMReply("One high alert found.", [], {"role": "assistant", "content": "One high alert found."})
+    bad = LLMReply(
+        "",
+        [ToolCall("recent_alerts", {"limit": "50", "min_severity": "urgent"})],
+        {"role": "assistant", "content": ""},
+    )
+    good = LLMReply(
+        "", [ToolCall("recent_alerts", {"limit": 5})], {"role": "assistant", "content": ""}
+    )
+    done = LLMReply(
+        "One high alert found.", [], {"role": "assistant", "content": "One high alert found."}
+    )
     messages = [{"role": "user", "content": "alerts?"}]
     answer = cli.run_turn(FakeProvider([bad, good, done]), gate, messages, exposed_tools())
     assert answer == "One high alert found."

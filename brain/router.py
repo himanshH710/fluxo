@@ -71,7 +71,9 @@ class Router(LLMProvider):
     def chat(self, messages: list[dict], tools: list[dict]) -> LLMReply:
         if self.use_cloud and self.cloud is not None:
             if self.cloud_calls >= self.max_calls:
-                self.notify(f"[router] cloud call cap ({self.max_calls}) reached; using the local model.")
+                self.notify(
+                    f"[router] cloud call cap ({self.max_calls}) reached; using the local model."
+                )
                 self.use_cloud = False
             elif self._clock() < self._cooldown_until:
                 pass  # cooling down after a failure: stay local for now
@@ -81,7 +83,9 @@ class Router(LLMProvider):
                 except RuntimeError as e:
                     delay = 60 if isinstance(e, ProviderUnavailable) else 30
                     self._cooldown_until = self._clock() + delay
-                    self.notify(f"[router] cloud unavailable ({e}). Using the local model for the next {delay}s.")
+                    self.notify(
+                        f"[router] cloud unavailable ({e}). Using the local model for the next {delay}s."
+                    )
 
         reply = self.local.chat(messages, tools)
         reply.backend = "local"

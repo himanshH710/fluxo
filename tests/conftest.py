@@ -17,6 +17,7 @@ from sqlalchemy.engine import make_url
 
 from core.store import db
 
+
 def wipe_database() -> None:
     """Empty every table (keeps the schema). For tests that need a clean slate several times."""
     from core.store.schema import metadata

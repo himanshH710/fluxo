@@ -22,17 +22,40 @@ from core.store.db import alerts_since, get_incident_states
 
 SEVERITY_POINTS = {"low": 10, "medium": 30, "high": 55, "critical": 80}
 SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
-TACTIC_ORDER = ["initial-access", "execution", "persistence", "credential-access", "command-and-control", "exfiltration", "impact"]
+TACTIC_ORDER = [
+    "initial-access",
+    "execution",
+    "persistence",
+    "credential-access",
+    "command-and-control",
+    "exfiltration",
+    "impact",
+]
 TACTIC_LABEL = {
-    "initial-access": "Initial Access", "execution": "Execution", "persistence": "Persistence",
-    "credential-access": "Credential Access", "command-and-control": "Command and Control",
-    "exfiltration": "Exfiltration", "impact": "Impact",
+    "initial-access": "Initial Access",
+    "execution": "Execution",
+    "persistence": "Persistence",
+    "credential-access": "Credential Access",
+    "command-and-control": "Command and Control",
+    "exfiltration": "Exfiltration",
+    "impact": "Impact",
 }
 LINK_KINDS = {"process", "ip", "user"}
 # Common programs that say nothing about two alerts being related.
 GENERIC_PROCESSES = {
-    "python.exe", "pythonw.exe", "svchost.exe", "cmd.exe", "powershell.exe", "explorer.exe", "chrome.exe",
-    "msedge.exe", "firefox.exe", "code.exe", "node.exe", "system", "services.exe",
+    "python.exe",
+    "pythonw.exe",
+    "svchost.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "explorer.exe",
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "code.exe",
+    "node.exe",
+    "system",
+    "services.exe",
 }
 HOST_GAP_SECONDS = int(os.getenv("FLUXO_INCIDENT_GAP_SECONDS", "120"))
 ENTITY_WINDOW_SECONDS = 24 * 3600
@@ -41,7 +64,7 @@ PRIORITIES = [(80, "P1"), (55, "P2"), (30, "P3"), (0, "P4")]
 # Cross-host scoring bonuses.
 # An incident touching multiple monitoring sources is more likely to be a real
 # coordinated attack than one source acting alone.
-CROSS_SOURCE_BONUS = {2: 5, 3: 10}   # 2 sources: +5, 3+ sources: +10
+CROSS_SOURCE_BONUS = {2: 5, 3: 10}  # 2 sources: +5, 3+ sources: +10
 # When an entity is shared across hosts, that's lateral movement: +5.
 CROSS_HOST_ENTITY_BONUS = 5
 
@@ -76,13 +99,19 @@ NEXT_STEPS = {
         "Remove the startup entry and quarantine the program it launches.",
         "Check for other persistence (scheduled tasks, services) that this tool does not yet monitor.",
     ],
-    "New startup entry": ["Confirm that you installed this program; if not, remove the entry and scan the file."],
-    "New network listener": ["Confirm the program is expected; if not, stop it and block inbound access to the port."],
+    "New startup entry": [
+        "Confirm that you installed this program; if not, remove the entry and scan the file."
+    ],
+    "New network listener": [
+        "Confirm the program is expected; if not, stop it and block inbound access to the port."
+    ],
     "Suspicious program execution": [
         "Check the file's reputation (check_hash) and its origin (Downloads, email, USB).",
         "Quarantine it if you do not recognise it.",
     ],
-    "Removable media activity": ["Confirm you connected the drive; scan it before opening files from it."],
+    "Removable media activity": [
+        "Confirm you connected the drive; scan it before opening files from it."
+    ],
     "Suspicious activity": ["Review the timeline and decide whether the activity is expected."],
 }
 
@@ -109,7 +138,13 @@ def priority_for(score: int) -> str:
 
 def classify(tactics: set[str]) -> str:
     t = tactics
-    if "impact" in t and t & {"execution", "persistence", "command-and-control", "initial-access", "exfiltration"}:
+    if "impact" in t and t & {
+        "execution",
+        "persistence",
+        "command-and-control",
+        "initial-access",
+        "exfiltration",
+    }:
         return "Probable ransomware-style intrusion"
     if "impact" in t:
         return "Mass file modification (possible ransomware)"
@@ -167,7 +202,12 @@ def score_breakdown(alerts: list[dict], chains: list[list[dict]]) -> tuple[int, 
     bad, very_bad, all_clean = _reputation(alerts)
     base = SEVERITY_POINTS[worst]
     if very_bad and base < SEVERITY_POINTS["high"]:
-        parts = [(SEVERITY_POINTS["high"], f"highest severity is {worst}, raised to high because a lookup shows a very bad reputation")]
+        parts = [
+            (
+                SEVERITY_POINTS["high"],
+                f"highest severity is {worst}, raised to high because a lookup shows a very bad reputation",
+            )
+        ]
     else:
         parts = [(base, f"highest severity is {worst}")]
     tactics = {a["tactic"] for a in alerts if a.get("tactic")}
@@ -187,9 +227,19 @@ def score_breakdown(alerts: list[dict], chains: list[list[dict]]) -> tuple[int, 
     # Cross-host correlation bonuses.
     sources = {a.get("source", "agent") for a in alerts}
     if len(sources) >= 3:
-        parts.append((CROSS_SOURCE_BONUS[3], f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})"))
+        parts.append(
+            (
+                CROSS_SOURCE_BONUS[3],
+                f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})",
+            )
+        )
     elif len(sources) == 2:
-        parts.append((CROSS_SOURCE_BONUS[2], f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})"))
+        parts.append(
+            (
+                CROSS_SOURCE_BONUS[2],
+                f"{len(sources)} monitoring sources corroborate ({', '.join(sorted(sources))})",
+            )
+        )
 
     hosts = {a["host"] for a in alerts}
     if len(hosts) > 1:
@@ -204,13 +254,20 @@ def score_breakdown(alerts: list[dict], chains: list[list[dict]]) -> tuple[int, 
             if len(hosts_for_entity) > 1:
                 cross_host_entities += 1
         if cross_host_entities:
-            parts.append((cross_host_entities * CROSS_HOST_ENTITY_BONUS, f"{cross_host_entities} entity shared across hosts (lateral movement)"))
+            parts.append(
+                (
+                    cross_host_entities * CROSS_HOST_ENTITY_BONUS,
+                    f"{cross_host_entities} entity shared across hosts (lateral movement)",
+                )
+            )
 
     score = max(0, min(100, sum(p for p, _ in parts)))
     return score, [f"{p:+d}: {why}" for p, why in parts]
 
 
-def build_incidents(alerts: list[dict], states: dict | None = None, host_gap: int | None = None) -> list[dict]:
+def build_incidents(
+    alerts: list[dict], states: dict | None = None, host_gap: int | None = None
+) -> list[dict]:
     """alerts: dicts with id, ts, severity, rule, mitre, tactic, host, summary, entities, enrichment."""
     host_gap = HOST_GAP_SECONDS if host_gap is None else host_gap
     states = states or {}
@@ -248,7 +305,9 @@ def build_incidents(alerts: list[dict], states: dict | None = None, host_gap: in
             chains.setdefault(strong.find(i), []).append(alerts[i])
         chain_list = [c for c in chains.values() if len(c) > 1]
         score, breakdown = score_breakdown(members_alerts, chain_list)
-        tactics_in_order = [t for t in TACTIC_ORDER if any(a.get("tactic") == t for a in members_alerts)]
+        tactics_in_order = [
+            t for t in TACTIC_ORDER if any(a.get("tactic") == t for a in members_alerts)
+        ]
         key = min(a["id"] for a in members_alerts)
         worst = max(members_alerts, key=lambda a: SEVERITY_ORDER[a["severity"]])["severity"]
         title = classify(set(tactics_in_order))
@@ -271,28 +330,43 @@ def build_incidents(alerts: list[dict], states: dict | None = None, host_gap: in
         else:
             linked_by = "same host, close in time"
 
-        incidents.append({
-            "key": key, "id": f"INC-{key}", "title": title, "score": score, "priority": priority_for(score),
-            "severity": worst, "status": states.get(key, "open"),
-            "hosts": hosts,
-            "sources": sorted(sources),
-            "start": members_alerts[0]["ts"], "end": members_alerts[-1]["ts"],
-            "alert_ids": [a["id"] for a in members_alerts],
-            "rules": sorted({a["rule"] for a in members_alerts}),
-            "techniques": sorted({a["mitre"] for a in members_alerts if a.get("mitre")}),
-            "tactics": [TACTIC_LABEL[t] for t in tactics_in_order],
-            "linked_by": linked_by,
-            "entities": entities[:12], "score_breakdown": breakdown,
-            "next_steps": NEXT_STEPS.get(title, NEXT_STEPS["Suspicious activity"]),
-            "alerts": members_alerts,
-        })
+        incidents.append(
+            {
+                "key": key,
+                "id": f"INC-{key}",
+                "title": title,
+                "score": score,
+                "priority": priority_for(score),
+                "severity": worst,
+                "status": states.get(key, "open"),
+                "hosts": hosts,
+                "sources": sorted(sources),
+                "start": members_alerts[0]["ts"],
+                "end": members_alerts[-1]["ts"],
+                "alert_ids": [a["id"] for a in members_alerts],
+                "rules": sorted({a["rule"] for a in members_alerts}),
+                "techniques": sorted({a["mitre"] for a in members_alerts if a.get("mitre")}),
+                "tactics": [TACTIC_LABEL[t] for t in tactics_in_order],
+                "linked_by": linked_by,
+                "entities": entities[:12],
+                "score_breakdown": breakdown,
+                "next_steps": NEXT_STEPS.get(title, NEXT_STEPS["Suspicious activity"]),
+                "alerts": members_alerts,
+            }
+        )
     return sorted(incidents, key=lambda i: (-i["score"], -i["end"]))
 
 
 def _row_to_alert(row) -> dict:
     return {
-        "id": row["id"], "ts": row["ts"], "severity": row["severity"], "rule": row["rule"], "host": row["host"],
-        "summary": row["summary"], "mitre": row["mitre"], "tactic": row["tactic"],
+        "id": row["id"],
+        "ts": row["ts"],
+        "severity": row["severity"],
+        "rule": row["rule"],
+        "host": row["host"],
+        "summary": row["summary"],
+        "mitre": row["mitre"],
+        "tactic": row["tactic"],
         "entities": json.loads(row["entities"]) if row["entities"] else [],
         "enrichment": json.loads(row["enrichment"]) if row["enrichment"] else [],
     }
@@ -310,21 +384,40 @@ def when(ts: float) -> str:
 def summarize_incident(inc: dict) -> dict:
     """Compact form for lists (no alert bodies)."""
     return {
-        "id": inc["id"], "priority": inc["priority"], "score": inc["score"], "title": inc["title"],
-        "status": inc["status"], "hosts": inc["hosts"], "first_alert": when(inc["start"]), "last_alert": when(inc["end"]),
-        "alert_count": len(inc["alert_ids"]), "stages": inc["tactics"], "linked_by": inc["linked_by"],
+        "id": inc["id"],
+        "priority": inc["priority"],
+        "score": inc["score"],
+        "title": inc["title"],
+        "status": inc["status"],
+        "hosts": inc["hosts"],
+        "first_alert": when(inc["start"]),
+        "last_alert": when(inc["end"]),
+        "alert_count": len(inc["alert_ids"]),
+        "stages": inc["tactics"],
+        "linked_by": inc["linked_by"],
     }
 
 
 def incident_detail(inc: dict) -> dict:
     out = summarize_incident(inc)
-    out.update({
-        "why_this_priority": inc["score_breakdown"], "techniques": inc["techniques"], "entities": inc["entities"],
-        "timeline": [
-            {"time": when(a["ts"]), "alert_id": a["id"], "rule": a["rule"], "severity": a["severity"],
-             "mitre": a["mitre"], "summary": a["summary"], "reputation": a.get("enrichment") or []}
-            for a in inc["alerts"]
-        ],
-        "suggested_next_steps": inc["next_steps"],
-    })
+    out.update(
+        {
+            "why_this_priority": inc["score_breakdown"],
+            "techniques": inc["techniques"],
+            "entities": inc["entities"],
+            "timeline": [
+                {
+                    "time": when(a["ts"]),
+                    "alert_id": a["id"],
+                    "rule": a["rule"],
+                    "severity": a["severity"],
+                    "mitre": a["mitre"],
+                    "summary": a["summary"],
+                    "reputation": a.get("enrichment") or [],
+                }
+                for a in inc["alerts"]
+            ],
+            "suggested_next_steps": inc["next_steps"],
+        }
+    )
     return out

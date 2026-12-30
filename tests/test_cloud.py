@@ -26,10 +26,20 @@ def test_redact_hides_ips_names_emails_paths_and_secrets_and_restores_them():
     r = Redactor(users=["hkuma"], hosts=["HIMANSHU"], names=["Himanshu Kumar"])
     text = (
         r'{"ip": "203.0.113.50", "user": "HIMANSHU\\hkuma", "mail": "me@example.com", '
-        r'"exe": "C:\\Users\\hkuma\\AppData\\Local\\Temp\\x.exe", "key": "AIza' + "a" * 35 + '"} Himanshu Kumar'
+        r'"exe": "C:\\Users\\hkuma\\AppData\\Local\\Temp\\x.exe", "key": "AIza'
+        + "a" * 35
+        + '"} Himanshu Kumar'
     )
     out = r.redact(text)
-    for secret in ("203.0.113.50", "hkuma", "HIMANSHU", "me@example.com", "AIzaaaa", "Himanshu Kumar", "AppData"):
+    for secret in (
+        "203.0.113.50",
+        "hkuma",
+        "HIMANSHU",
+        "me@example.com",
+        "AIzaaaa",
+        "Himanshu Kumar",
+        "AppData",
+    ):
         assert secret not in out
     assert ".exe" in out  # extension kept as a harmless hint
     assert "203.0.113.50" in r.restore(out) and "me@example.com" in r.restore(out)
@@ -60,17 +70,24 @@ def test_home_mode_keeps_path_shape_but_hides_username():
 def test_unknown_placeholders_stay_untouched_and_originals_are_not_modified():
     r = Redactor()
     assert r.restore("FLX_IP_99") == "FLX_IP_99"
-    messages = [{"role": "user", "content": "block 203.0.113.9", "_gemini_parts": [{"text": "FLX_IP_1"}]}]
+    messages = [
+        {"role": "user", "content": "block 203.0.113.9", "_gemini_parts": [{"text": "FLX_IP_1"}]}
+    ]
     out = r.redact_messages(messages)
     assert messages[0]["content"] == "block 203.0.113.9"
-    assert "203.0.113.9" not in out[0]["content"] and out[0]["_gemini_parts"] == [{"text": "FLX_IP_1"}]
+    assert "203.0.113.9" not in out[0]["content"] and out[0]["_gemini_parts"] == [
+        {"text": "FLX_IP_1"}
+    ]
 
 
 # ------------------------------------------------------------------ gemini
 def test_schema_conversion_drops_unsupported_keys_and_uppercases_types():
     schema = to_gemini_schema(TOOLS["recent_alerts"]["parameters"])
     assert schema["type"] == "OBJECT" and "additionalProperties" not in schema
-    assert schema["properties"]["limit"]["type"] == "INTEGER" and "maximum" not in schema["properties"]["limit"]
+    assert (
+        schema["properties"]["limit"]["type"] == "INTEGER"
+        and "maximum" not in schema["properties"]["limit"]
+    )
     assert schema["properties"]["min_severity"]["enum"] == ["low", "medium", "high", "critical"]
 
 
@@ -78,21 +95,33 @@ def test_convert_messages_roles_merging_and_signatures():
     messages = [
         {"role": "system", "content": "SYS"},
         {"role": "user", "content": "hi"},
-        {"role": "assistant", "content": "", "tool_calls": [
-            {"function": {"name": "recent_alerts", "arguments": {"limit": 3}}},
-            {"function": {"name": "list_processes", "arguments": {}}},
-        ]},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {"function": {"name": "recent_alerts", "arguments": {"limit": 3}}},
+                {"function": {"name": "list_processes", "arguments": {}}},
+            ],
+        },
         {"role": "tool", "tool_name": "recent_alerts", "content": "A"},
         {"role": "tool", "tool_name": "list_processes", "content": "B"},
-        {"role": "assistant", "content": "done", "_gemini_parts": [{"text": "done", "thoughtSignature": "SIG"}]},
+        {
+            "role": "assistant",
+            "content": "done",
+            "_gemini_parts": [{"text": "done", "thoughtSignature": "SIG"}],
+        },
     ]
     system, contents = convert_messages(messages)
     assert system == "SYS"
     assert [c["role"] for c in contents] == ["user", "model", "user", "model"]
     calls = contents[1]["parts"]
-    assert calls[0]["thoughtSignature"] == PLACEHOLDER_SIGNATURE and "thoughtSignature" not in calls[1]
+    assert (
+        calls[0]["thoughtSignature"] == PLACEHOLDER_SIGNATURE and "thoughtSignature" not in calls[1]
+    )
     assert len(contents[2]["parts"]) == 2 and "functionResponse" in contents[2]["parts"][0]
-    assert contents[3]["parts"] == [{"text": "done", "thoughtSignature": "SIG"}]  # replayed unchanged
+    assert contents[3]["parts"] == [
+        {"text": "done", "thoughtSignature": "SIG"}
+    ]  # replayed unchanged
 
 
 class FakeResponse:
@@ -106,9 +135,20 @@ class FakeResponse:
 
 
 def test_gemini_chat_parses_function_calls_and_keeps_signature(monkeypatch):
-    payload = {"candidates": [{"content": {"parts": [
-        {"functionCall": {"name": "recent_alerts", "args": {"limit": 3}}, "thoughtSignature": "SIG1"}
-    ]}}]}
+    payload = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "functionCall": {"name": "recent_alerts", "args": {"limit": 3}},
+                            "thoughtSignature": "SIG1",
+                        }
+                    ]
+                }
+            }
+        ]
+    }
     seen = {}
 
     def fake_post(url, headers, json, timeout):
@@ -117,8 +157,12 @@ def test_gemini_chat_parses_function_calls_and_keeps_signature(monkeypatch):
 
     monkeypatch.setattr(gemini_module.requests, "post", fake_post)
     provider = GeminiProvider(api_key="KEY", model="gemini-test")
-    reply = provider.chat([{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}], to_ollama())
-    assert reply.tool_calls[0].name == "recent_alerts" and reply.tool_calls[0].arguments == {"limit": 3}
+    reply = provider.chat(
+        [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}], to_ollama()
+    )
+    assert reply.tool_calls[0].name == "recent_alerts" and reply.tool_calls[0].arguments == {
+        "limit": 3
+    }
     assert reply.raw_message["_gemini_parts"][0]["thoughtSignature"] == "SIG1"
     assert seen["url"].endswith("/models/gemini-test:generateContent")
     assert seen["headers"]["x-goog-api-key"] == "KEY" and "KEY" not in seen["url"]
@@ -126,15 +170,25 @@ def test_gemini_chat_parses_function_calls_and_keeps_signature(monkeypatch):
     assert seen["body"]["tools"][0]["function_declarations"][0]["parameters"]["type"] == "OBJECT"
 
 
-@pytest.mark.parametrize("status,exc", [(429, ProviderUnavailable), (503, ProviderUnavailable), (400, RuntimeError)])
+@pytest.mark.parametrize(
+    "status,exc", [(429, ProviderUnavailable), (503, ProviderUnavailable), (400, RuntimeError)]
+)
 def test_gemini_errors_map_to_exceptions(monkeypatch, status, exc):
-    monkeypatch.setattr(gemini_module.requests, "post", lambda *a, **k: FakeResponse(status, {"error": {"message": "x"}}))
+    monkeypatch.setattr(
+        gemini_module.requests,
+        "post",
+        lambda *a, **k: FakeResponse(status, {"error": {"message": "x"}}),
+    )
     with pytest.raises(exc):
         GeminiProvider(api_key="K", model="m").chat([{"role": "user", "content": "hi"}], [])
 
 
 def test_gemini_blocked_prompt_returns_readable_text(monkeypatch):
-    monkeypatch.setattr(gemini_module.requests, "post", lambda *a, **k: FakeResponse(200, {"promptFeedback": {"blockReason": "SAFETY"}}))
+    monkeypatch.setattr(
+        gemini_module.requests,
+        "post",
+        lambda *a, **k: FakeResponse(200, {"promptFeedback": {"blockReason": "SAFETY"}}),
+    )
     reply = GeminiProvider(api_key="K", model="m").chat([{"role": "user", "content": "hi"}], [])
     assert "SAFETY" in reply.text and reply.tool_calls == []
 
@@ -153,7 +207,9 @@ def test_ollama_never_sends_private_underscore_fields(monkeypatch):
 
     def fake_post(url, json, timeout):
         sent.update(json)
-        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"message": {"content": "ok"}})
+        return SimpleNamespace(
+            raise_for_status=lambda: None, json=lambda: {"message": {"content": "ok"}}
+        )
 
     monkeypatch.setattr("brain.providers.ollama.requests.post", fake_post)
     OllamaProvider().chat([{"role": "assistant", "content": "x", "_gemini_parts": [1]}], [])
@@ -180,8 +236,15 @@ def reply(text="", calls=(), raw=None):
 
 
 def make_router(local, cloud, tmp_path, **kw):
-    return Router(local, cloud, Redactor(users=["hkuma"]), audit=AuditLog(tmp_path / "a.jsonl"),
-                  min_interval=0, notify=lambda m: None, **kw)
+    return Router(
+        local,
+        cloud,
+        Redactor(users=["hkuma"]),
+        audit=AuditLog(tmp_path / "a.jsonl"),
+        min_interval=0,
+        notify=lambda m: None,
+        **kw,
+    )
 
 
 def test_router_stays_local_until_cloud_is_enabled(tmp_path):
@@ -192,23 +255,46 @@ def test_router_stays_local_until_cloud_is_enabled(tmp_path):
 
 
 def test_cloud_receives_only_redacted_text_and_reply_is_restored(tmp_path):
-    cloud = Backend([reply("", [ToolCall("block_ip", {"ip": "FLX_IP_1"})],
-                           {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "block_ip", "arguments": {"ip": "FLX_IP_1"}}}],
-                            "_gemini_parts": [{"functionCall": {"name": "block_ip", "args": {"ip": "FLX_IP_1"}}}]})])
+    cloud = Backend(
+        [
+            reply(
+                "",
+                [ToolCall("block_ip", {"ip": "FLX_IP_1"})],
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"function": {"name": "block_ip", "arguments": {"ip": "FLX_IP_1"}}}
+                    ],
+                    "_gemini_parts": [
+                        {"functionCall": {"name": "block_ip", "args": {"ip": "FLX_IP_1"}}}
+                    ],
+                },
+            )
+        ]
+    )
     router = make_router(Backend(), cloud, tmp_path)
     router.use_cloud = True
     messages = [
         {"role": "system", "content": "SYS"},
         {"role": "user", "content": "alerts for hkuma from 203.0.113.50?"},
-        {"role": "tool", "tool_name": "recent_alerts", "content": '{"summary": "login from 203.0.113.50"}'},
+        {
+            "role": "tool",
+            "tool_name": "recent_alerts",
+            "content": '{"summary": "login from 203.0.113.50"}',
+        },
     ]
     result = router.chat(messages, [])
     sent = json.dumps(cloud.received[0])
     assert "203.0.113.50" not in sent and "hkuma" not in sent and "FLX_IP_1" in sent
     assert "FLX_IP_1" in cloud.received[0][0]["content"]  # system note explains placeholders
-    assert result.tool_calls[0].arguments == {"ip": "203.0.113.50"}  # restored before the gate sees it
+    assert result.tool_calls[0].arguments == {
+        "ip": "203.0.113.50"
+    }  # restored before the gate sees it
     assert result.raw_message["tool_calls"][0]["function"]["arguments"] == {"ip": "203.0.113.50"}
-    assert result.raw_message["_gemini_parts"][0]["functionCall"]["args"] == {"ip": "FLX_IP_1"}  # replay stays exact
+    assert result.raw_message["_gemini_parts"][0]["functionCall"]["args"] == {
+        "ip": "FLX_IP_1"
+    }  # replay stays exact
     assert messages[1]["content"].endswith("203.0.113.50?")  # local history untouched
     audit_text = (tmp_path / "a.jsonl").read_text()
     assert "cloud_request" in audit_text and "203.0.113.50" not in audit_text
@@ -247,10 +333,14 @@ def test_enable_cloud_requires_configuration(tmp_path):
 
 def test_cloud_tool_call_with_placeholder_goes_through_gate_with_real_value(tmp_path):
     """End to end: a restored IP reaches the gate, which still refuses private addresses."""
-    cloud = Backend([
-        reply("", [ToolCall("block_ip", {"ip": "FLX_IP_1"})], {"role": "assistant", "content": ""}),
-        reply("Done."),
-    ])
+    cloud = Backend(
+        [
+            reply(
+                "", [ToolCall("block_ip", {"ip": "FLX_IP_1"})], {"role": "assistant", "content": ""}
+            ),
+            reply("Done."),
+        ]
+    )
     router = make_router(Backend(), cloud, tmp_path)
     router.use_cloud = True
     router.redactor.redact("192.168.1.1")  # registers FLX_IP_1 -> private address
@@ -265,12 +355,15 @@ def test_cloud_tool_call_with_placeholder_goes_through_gate_with_real_value(tmp_
 # --------------------------------------------------------------------- env
 def test_env_loader_ignores_blank_values_and_does_not_override(tmp_path, monkeypatch):
     env = tmp_path / ".env"
-    env.write_text("\ufeff# comment\nGEMINI_API_KEY=\nA_NEW_VAR=\"abc\"\nEXISTING=fromfile\n", encoding="utf-8")
+    env.write_text(
+        '\ufeff# comment\nGEMINI_API_KEY=\nA_NEW_VAR="abc"\nEXISTING=fromfile\n', encoding="utf-8"
+    )
     monkeypatch.setenv("EXISTING", "fromshell")
     monkeypatch.delenv("A_NEW_VAR", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     assert load_env(env) == ["A_NEW_VAR"]
     import os
+
     assert os.environ["A_NEW_VAR"] == "abc" and os.environ["EXISTING"] == "fromshell"
     assert "GEMINI_API_KEY" not in os.environ
     monkeypatch.delenv("A_NEW_VAR", raising=False)

@@ -33,15 +33,11 @@ Playbooks are stored in `core/playbooks/*.yml` and loaded with `load_playbooks()
 """
 
 import fnmatch
-import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-
-from core.detection.incidents import build_incidents, current_incidents
-from core.store.db import alerts_since
 
 PLAYBOOKS_DIR = Path(__file__).with_name("playbooks")
 
@@ -89,6 +85,7 @@ class Playbook:
 
 def _render(template: str, ctx: dict) -> str:
     """Simple {{ var }} renderer."""
+
     def repl(m):
         key = m.group(1).strip()
         parts = key.split(".")
@@ -99,6 +96,7 @@ def _render(template: str, ctx: dict) -> str:
             else:
                 return m.group(0)  # leave unresolved
         return str(val)
+
     return re.compile(r"\{\{\s*([^}]+)\s*\}\}").sub(repl, template)
 
 
@@ -120,18 +118,22 @@ def load_playbooks(directory: Path = PLAYBOOKS_DIR) -> list[Playbook]:
             )
             for a in raw.get("actions", [])
         ]
-        playbooks.append(Playbook(
-            id=raw["id"],
-            name=raw.get("name", raw["id"]),
-            description=raw.get("description", ""),
-            conditions=raw.get("conditions", []),
-            actions=actions,
-            enabled=raw.get("enabled", True),
-        ))
+        playbooks.append(
+            Playbook(
+                id=raw["id"],
+                name=raw.get("name", raw["id"]),
+                description=raw.get("description", ""),
+                conditions=raw.get("conditions", []),
+                actions=actions,
+                enabled=raw.get("enabled", True),
+            )
+        )
     return playbooks
 
 
-def find_matching_playbooks(alerts: list[dict], incidents: list[dict]) -> list[tuple[Playbook, dict, dict]]:
+def find_matching_playbooks(
+    alerts: list[dict], incidents: list[dict]
+) -> list[tuple[Playbook, dict, dict]]:
     """Find (playbook, alert, incident) triples where the playbook matches an alert
     inside an incident."""
     results = []
@@ -146,70 +148,86 @@ def find_matching_playbooks(alerts: list[dict], incidents: list[dict]) -> list[t
     return results
 
 
-def run_playbook(pb: Playbook, alert: dict, incident: dict, gate, confirm_fn, ask_pin_fn, registry) -> list[dict]:
+def run_playbook(
+    pb: Playbook, alert: dict, incident: dict, gate, confirm_fn, ask_pin_fn, registry
+) -> list[dict]:
     """Run all actions in a playbook through the policy gate. Returns results."""
     results = []
     for action in pb.actions:
         rendered = action.render_args(alert, incident)
         if action.dry_run:
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "dry_run",
-                "reason": "dry run: would execute but skipped",
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "dry_run",
+                    "reason": "dry run: would execute but skipped",
+                }
+            )
             continue
         decision = gate.evaluate(action.tool, rendered)
         if not decision.allowed:
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "denied",
-                "reason": decision.reason,
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "denied",
+                    "reason": decision.reason,
+                }
+            )
             continue
         if action.confirm and not confirm_fn(gate._confirmation_text(action.tool, rendered)):
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "declined",
-                "reason": "user declined",
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "declined",
+                    "reason": "user declined",
+                }
+            )
             continue
         if decision.needs_pin:
             pin_error = gate._pin_step(ask_pin_fn)
             if pin_error:
-                results.append({
-                    "tool": action.tool,
-                    "args": rendered,
-                    "status": "denied",
-                    "reason": pin_error,
-                })
+                results.append(
+                    {
+                        "tool": action.tool,
+                        "args": rendered,
+                        "status": "denied",
+                        "reason": pin_error,
+                    }
+                )
                 continue
         fn = registry.get(action.tool)
         if fn is None:
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "error",
-                "reason": "tool not implemented",
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "error",
+                    "reason": "tool not implemented",
+                }
+            )
             continue
         try:
             result = fn(**rendered)
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "ok",
-                "result": result,
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "ok",
+                    "result": result,
+                }
+            )
         except Exception as e:  # noqa: BLE001
-            results.append({
-                "tool": action.tool,
-                "args": rendered,
-                "status": "error",
-                "reason": str(e),
-            })
+            results.append(
+                {
+                    "tool": action.tool,
+                    "args": rendered,
+                    "status": "error",
+                    "reason": str(e),
+                }
+            )
     return results
 
 
@@ -219,6 +237,7 @@ def rollback(action_result: dict) -> dict:
     args = action_result.get("args", {})
     if tool == "quarantine_file":
         from tools.response.quarantine import restore_file
+
         path = args.get("path")
         if path:
             try:
@@ -228,6 +247,7 @@ def rollback(action_result: dict) -> dict:
                 return {"status": "error", "reason": f"rollback failed: {e}"}
     elif tool == "block_ip":
         from tools.response.firewall import unblock_ip
+
         ip = args.get("ip")
         if ip:
             try:

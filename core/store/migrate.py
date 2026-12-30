@@ -1,8 +1,8 @@
 """Apply database migrations.
 
-    python -m core.store.migrate upgrade     bring the database to the latest version
-    python -m core.store.migrate current     show the version it is at
-    python -m core.store.migrate history     list the known versions
+python -m core.store.migrate upgrade     bring the database to the latest version
+python -m core.store.migrate current     show the version it is at
+python -m core.store.migrate history     list the known versions
 """
 
 import sys

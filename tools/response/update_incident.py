@@ -15,4 +15,10 @@ def update_incident(incident_id: int, status: str) -> dict:
     previous = inc["status"]
     set_incident_state(incident_id, status)
     action_id = add_action("update_incident", inc["id"], {"from": previous, "to": status})
-    return {"status": "ok", "incident": inc["id"], "was": previous, "now": status, "journal_id": action_id}
+    return {
+        "status": "ok",
+        "incident": inc["id"],
+        "was": previous,
+        "now": status,
+        "journal_id": action_id,
+    }
