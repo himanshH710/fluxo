@@ -64,7 +64,7 @@ class Redactor:
         users = {os.getenv("USERNAME", ""), os.getenv("USER", "")}
         try:
             users.add(getpass.getuser())
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # nosec B110 - intentional silent catch, user may not have a username
             pass
         hosts = {socket.gethostname(), os.getenv("COMPUTERNAME", "")}
         names = [n.strip() for n in os.getenv("FLUXO_REDACT_EXTRA", "").split(",")]

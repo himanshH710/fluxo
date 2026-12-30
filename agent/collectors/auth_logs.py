@@ -1,9 +1,9 @@
 """Optional: failed Windows logons (event 4625). Needs an administrator PowerShell."""
 
 import re
-import subprocess
+import subprocess  # nosec B404 - required to run wevtutil for Windows event logs
 import sys
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405 - parses trusted wevtutil XML output
 from datetime import UTC, datetime
 
 from agent.events import make_event
@@ -36,7 +36,7 @@ def _parse_time(text: str) -> float | None:
 def parse_failed_logons(xml_text: str) -> list[dict]:
     """Turn wevtutil XML output into (ts, user, ip, logon_type) dicts, oldest first."""
     body = re.sub(r"<\?xml[^>]*\?>", "", xml_text)
-    root = ET.fromstring(f"<Events>{body}</Events>")
+    root = ET.fromstring(f"<Events>{body}</Events>")  # nosec B314 - parses trusted wevtutil XML output
     found = []
     for event in root:
         if _local(event.tag) != "Event":
@@ -64,7 +64,7 @@ def parse_failed_logons(xml_text: str) -> list[dict]:
 def _default_runner():
     return subprocess.run(
         QUERY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
-    )
+    )  # nosec B603 - runs wevtutil with list args (shell=False), trusted system command
 
 
 class FailedLogonCollector:

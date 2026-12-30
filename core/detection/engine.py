@@ -37,7 +37,7 @@ ENTITY_FIELDS = {
     "usb_device_new": [("device", "mountpoint")],
     "suricata_alert": [("ip", "src_ip")],
 }
-NO_VALUE = {"", "-", "::1", "127.0.0.1", "0.0.0.0", "::", "?"}
+NO_VALUE = {"", "-", "::1", "127.0.0.1", "0.0.0.0", "::", "?"}  # nosec B104 - placeholder meaning "no value", not a bind address
 
 
 def _entity_value(kind: str, value) -> str | None:

@@ -27,7 +27,7 @@ def main(argv=None) -> int:
     collector = SuricataCollector(args.host, args.eve)
     transport = Transport(
         args.server, args.token, "/tmp/suricata_spool.jsonl", allow_insecure=True, warn=print
-    )
+    )  # nosec B108 - intentional temp spool file for the forwarder
 
     print(f"Suricata forwarder: {args.eve} -> {args.server} (host={args.host})")
     try:

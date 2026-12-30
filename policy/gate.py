@@ -228,7 +228,7 @@ class PolicyGate:
             try:
                 note = "".join(c if c.isprintable() else "?" for c in str(extra(**args)))[:300]
                 text += f"\n          {note}"
-            except Exception:  # noqa: BLE001 - a describer must never block the prompt
+            except Exception:  # noqa: BLE001  # nosec B110 - intentional silent catch, describer must never block
                 pass
         return text
 

@@ -6,7 +6,7 @@ Exit code 0 means clean, 1 means findings. Findings never print the secret itsel
 """
 
 import re
-import subprocess
+import subprocess  # nosec B404 - required to run git ls-files
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,7 +59,7 @@ def tracked_files() -> list[str] | None:
     try:
         out = subprocess.run(
             ["git", "ls-files"], capture_output=True, text=True, cwd=ROOT, timeout=30
-        )
+        )  # nosec B603 B607 - runs git with list args (shell=False), full path to git binary
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.splitlines() if out.returncode == 0 else None

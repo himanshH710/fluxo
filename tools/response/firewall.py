@@ -6,7 +6,7 @@ rule names contain only the IP, so nothing the AI writes reaches the command lin
 """
 
 import ipaddress
-import subprocess
+import subprocess  # nosec B404 - required to run netsh for Windows Firewall rules
 import sys
 
 from core.store.db import add_action, mark_undone
@@ -25,7 +25,7 @@ def _run(args: list[str]):
         errors="replace",
         timeout=20,
         shell=False,
-    )
+    )  # nosec B603 - runs netsh with list args (shell=False), IP validated before use
 
 
 def is_admin() -> bool:
