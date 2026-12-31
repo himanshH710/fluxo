@@ -320,7 +320,7 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
         return JSONResponse(content=counts)
 
     @app.post("/api/voice-command", response_class=JSONResponse)
-    def voice_command(request: Request, agent=Depends(require_agent)):
+    async def voice_command(request: Request, agent=Depends(require_agent)):
         """Process a voice command and execute it through the policy gate."""
         body = await request.json()
         command = body.get("command", "").strip().lower()
