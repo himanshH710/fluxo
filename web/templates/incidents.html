@@ -7,7 +7,7 @@
   <span class="refresh-indicator"></span> Auto-refresh: 5s
 </div>
 
-<h2>Incidents</h2>
+<h2>Incident Queue</h2>
 
 <div class="stats-grid">
   <div class="stat-card">
@@ -54,6 +54,7 @@
 </form>
 
 {% if incidents %}
+<div class="table-container">
 <table class="incidents">
   <thead>
     <tr>
@@ -84,6 +85,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 <p class="note">{{ incidents|length }} incident(s) shown. Click an ID for the full timeline.</p>
 {% else %}
 <div class="empty">

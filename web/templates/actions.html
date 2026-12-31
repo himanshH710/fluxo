@@ -8,6 +8,7 @@
 <p class="note">Response actions taken through Fluxo. Each entry shows what was done, when, and its current status.</p>
 
 {% if actions %}
+<div class="table-container">
 <table class="actions">
   <thead>
     <tr>
@@ -30,6 +31,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <div class="empty">
   <h3>No actions yet</h3>

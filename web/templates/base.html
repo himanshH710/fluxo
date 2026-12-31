@@ -3,15 +3,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Fluxo{% endblock %}</title>
+    <title>{% block title %}Fluxo SOC{% endblock %}</title>
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <header class="topbar">
         <div class="brand">
-            <a href="/incidents">Fluxo</a>
-            <span class="tag">Dashboard</span>
+            <a href="/">FLUXO</a>
+            <span class="tag">SOC v0.1</span>
         </div>
         <div class="user">
             {% if agent %}
@@ -24,6 +24,7 @@
     </header>
 
     <nav class="tabs">
+        <a href="/" {% if request.url.path == '/' %}class="active"{% endif %}>Dashboard</a>
         <a href="/incidents" {% if request.url.path == '/incidents' %}class="active"{% endif %}>Incidents</a>
         <a href="/actions" {% if request.url.path == '/actions' %}class="active"{% endif %}>Actions</a>
         <a href="/journal" {% if request.url.path == '/journal' %}class="active"{% endif %}>Journal</a>
@@ -35,7 +36,7 @@
     </main>
 
     <footer class="foot">
-        Fluxo &mdash; local-first AI-assisted SOC. Nothing runs without your approval.
+        Fluxo &mdash; Local-first AI-assisted SOC. Nothing runs without your approval.
     </footer>
 </body>
 </html>

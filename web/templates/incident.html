@@ -12,11 +12,11 @@
 <div class="incident-meta">
   <div class="meta-item">
     <div class="stat-label">Priority</div>
-    <div class="pri {{ incident.priority.lower() }}">{{ incident.priority }}</div>
+    <span class="pri {{ incident.priority.lower() }}">{{ incident.priority }}</div>
   </div>
   <div class="meta-item">
     <div class="stat-label">Score</div>
-    <span class="score-badge {% if incident.score >= 80 %}critical{% elif incident.score >= 55 %}high{% elif incident.score >= 30 %}medium{% else %}low{% endif %}">{{ incident.score }}</span>
+    <span class="score-badge {% if incident.score >= 80 %}critical{% elif inc.score >= 55 %}high{% elif inc.score >= 30 %}medium{% else %}low{% endif %}">{{ incident.score }}</span>
   </div>
   <div class="meta-item">
     <div class="stat-label">Status</div>
@@ -48,6 +48,7 @@
 </ul>
 
 <h3>Timeline</h3>
+<div class="table-container">
 <table class="timeline">
   <thead>
     <tr>
@@ -72,9 +73,10 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 <h3>Entities</h3>
-<p class="note">
+<div class="note">
   {% if incident.entities %}
     {% for e in incident.entities %}
       <span class="chip">{{ e.kind }}: {{ e.value }}</span>
@@ -82,10 +84,10 @@
   {% else %}
     None recorded.
   {% endif %}
-</p>
+</div>
 
 <h3>Suggested next steps</h3>
-<ul>
+<ul class="breakdown">
   {% for step in incident.suggested_next_steps %}
   <li>{{ step }}</li>
   {% endfor %}

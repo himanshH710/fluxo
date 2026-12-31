@@ -8,12 +8,12 @@
 </div>
 
 <h1>Fluxo SOC Dashboard</h1>
-<p class="note">Real-time security operations overview. Data refreshes every 10 seconds.</p>
+<p class="note">Real-time security operations center &mdash; live telemetry, incident correlation, and threat scoring.</p>
 
 <!-- KPI Cards -->
 <div class="stats-grid">
   <div class="stat-card">
-    <div class="stat-label">Total Incidents (7 days)</div>
+    <div class="stat-label">Total Incidents</div>
     <div class="stat-value p4">{{ incidents|length }}</div>
   </div>
   <div class="stat-card">
@@ -34,7 +34,7 @@
   </div>
 </div>
 
-<!-- Charts Row 1 -->
+<!-- Charts Row -->
 <div class="charts-row">
   <div class="chart-card">
     <h3>Incidents Over Time</h3>
@@ -49,18 +49,21 @@
 <!-- Charts Row 2 -->
 <div class="charts-row">
   <div class="chart-card">
-    <h3>Alert Severity</h3>
+    <h3>Alert Severity Distribution</h3>
     <canvas id="severityChart"></canvas>
   </div>
   <div class="chart-card">
-    <h3>MITRE Techniques</h3>
+    <h3>MITRE Techniques Detected</h3>
     <canvas id="techniqueChart"></canvas>
   </div>
 </div>
 
-<!-- Recent Alerts Ticker -->
+<!-- Live Alerts Section -->
 <div class="card">
-  <h3>Recent Alerts</h3>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h3>Live Alert Feed</h3>
+    <span class="refresh-indicator" style="font-size:0.7rem;">LIVE</span>
+  </div>
   <div class="alert-ticker" id="alertTicker">
     <div class="ticker-loading">Loading alerts...</div>
   </div>
@@ -68,7 +71,7 @@
 
 <script src="/static/dashboard-charts.js"></script>
 <script>
-  // Fetch chart data from API
+  // ---- Charts ----
   fetch('/api/chart/incidents-over-time')
     .then(r => r.json())
     .then(data => {
@@ -105,7 +108,7 @@
       new Chart(document.getElementById('prioritiesChart'), {
         type: 'doughnut',
         data: {
-          labels: ['P1 &mdash; Critical', 'P2 &mdash; High', 'P3 &mdash; Medium', 'P4 &mdash; Low'],
+          labels: ['P1 Critical', 'P2 High', 'P3 Medium', 'P4 Low'],
           datasets: [{
             data: [data.P1, data.P2, data.P3, data.P4],
             backgroundColor: ['#ef4444', '#f97316', '#eab308', '#6b7280'],
@@ -174,7 +177,7 @@
       });
     });
 
-  // Recent alerts ticker
+  // ---- Live Alerts ----
   async function loadRecentAlerts() {
     const res = await fetch('/api/chart/recent-alerts');
     const alerts = await res.json();
@@ -186,7 +189,7 @@
     }
     alerts.forEach(a => {
       const el = document.createElement('div');
-      el.className = 'alert-row';
+      el.className = 'alert-row' + (a.severity === 'critical' ? ' alert-pulse' : '');
       el.innerHTML = `
         <span class="alert-time">${a.time}</span>
         <span class="alert-sev sev-${a.severity}">${a.severity}</span>

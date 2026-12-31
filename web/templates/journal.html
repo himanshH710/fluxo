@@ -8,6 +8,7 @@
 <p class="note">Tamper-evident audit trail of every action requested, declined, denied, and executed.</p>
 
 {% if actions %}
+<div class="table-container">
 <table class="journal">
   <thead>
     <tr>
@@ -30,6 +31,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <div class="empty">
   <h3>No journal entries yet</h3>
