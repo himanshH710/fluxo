@@ -49,44 +49,42 @@
       <option value="closed" {% if status == 'closed' %}selected{% endif %}>Closed</option>
     </select>
   </label>
-  <button type="submit">Filter</button>
+  <button type="submit" class="button">Filter</button>
   <a href="/incidents" class="button secondary small">Reset</a>
 </form>
 
 {% if incidents %}
 <div class="table-container">
-<table class="incidents">
-  <thead>
-    <tr>
-      <th>Priority</th>
-      <th>ID</th>
-      <th>Title</th>
-      <th>Score</th>
-      <th>Status</th>
-      <th>Hosts</th>
-      <th>Start</th>
-      <th>Alerts</th>
-      <th>Linked by</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for inc in incidents %}
-    <tr class="{% if inc.priority == 'P1' %}alert-pulse{% endif %}">
-      <td class="pri {{ inc.priority.lower() }}">{{ inc.priority }}</td>
-      <td><a href="/incidents/{{ inc.key }}">{{ inc.id }}</a></td>
-      <td>{{ inc.title }}</td>
-      <td><span class="score-badge {% if inc.score >= 80 %}critical{% elif inc.score >= 55 %}high{% elif inc.score >= 30 %}medium{% else %}low{% endif %}">{{ inc.score }}</span></td>
-      <td class="status {{ inc.status.lower() }}">{{ inc.status }}</td>
-      <td>{{ inc.hosts|join(', ') }}</td>
-      <td>{{ inc.first_alert }}</td>
-      <td>{{ inc.alert_count }}</td>
-      <td>{{ inc.linked_by }}</td>
-    </tr>
+  <table class="incidents">
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Score</th>
+        <th>Status</th>
+        <th>Hosts</th>
+        <th>Start</th>
+        <th>Alerts</th>
+        <th>Linked by</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inc in incidents %}
+      <tr class="{% if inc.priority == 'P1' %}alert-pulse{% endif %}">
+        <td class="pri {{ inc.priority.lower() }}">{{ inc.priority }}</td>
+        <td><a href="/incident/{{ inc.key }}">{{ inc.id }}</a></td>
+        <td>{{ inc.title }}</td>
+        <td><span class="score-badge {% if inc.score >= 80 %}critical{% elif inc.score >= 55 %}high{% elif inc.score >= 30 %}medium{% else %}low{% endif %}">{{ inc.score }}</span></td>
+        <td class="status {{ inc.status.lower() }}">{{ inc.status }}</td>
+        <td>{{ inc.hosts|join(', ') }}</td>
+        <td>{{ inc.first_alert }}</td>
+        <td>{{ inc.alert_count }}</td>
+        <td class="linked_by">{{ inc.linked_by }}</td>
+      </tr>
     {% endfor %}
   </tbody>
 </table>
-</div>
-<p class="note">{{ incidents|length }} incident(s) shown. Click an ID for the full timeline.</p>
 {% else %}
 <div class="empty">
   <h3>No incidents yet</h3>
@@ -99,4 +97,33 @@
 <script>
   setTimeout(() => location.reload(), 5000);
 </script>
-{% endblock %}
+
+<script>
+  // Auto-refresh every 5 seconds
+  setTimeout(() => location.reload(), 5000);
+
+  // Auto-refresh the incident table on data change
+  function refreshIncidents() {
+    fetch('/api/incidents')
+      .then(r => r.json())
+      .then(data => {
+        if (data.length > 0) {
+          location.reload();
+        }
+      }
+    );
+  }
+
+  // Load initial incidents
+  fetch('/api/incidents')
+    .then(r => r.json())
+    .then(incidents => {
+      if (incidents.length > 0) {
+        console.log('Loaded', incidents.length, 'incidents');
+      } else {
+        console.log('No incidents found');
+      }
+    }
+  </script>
+</body>
+</html>

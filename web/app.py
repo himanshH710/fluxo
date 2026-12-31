@@ -319,6 +319,88 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
                 counts[p] += 1
         return JSONResponse(content=counts)
 
+    @app.post("/api/voice-command", response_class=JSONResponse)
+    def voice_command(request: Request, agent=Depends(require_agent)):
+        """Process a voice command and execute it through the policy gate."""
+        import json as _json
+
+        body = await request.json()
+        command = body.get("command", "").strip().lower()
+        if not command:
+            return JSONResponse(content={"response": "No command provided"}, status_code=400)
+
+        # Parse common voice commands
+        cmd_lower = command.lower()
+
+        # Handle "list incidents" / "show incidents"
+        if "list incident" in cmd_lower or "show incident" in cmd_lower or "what incident" in cmd_lower:
+            incidents = current_incidents(days=7)
+            if not incidents:
+                return JSONResponse(content={"response": "No incidents found."})
+            response = f"Found {len(incidents)} incidents. "
+            for inc in incidents[:5]:
+                response += f"INC-{inc['key']}: {inc['title']}, priority {inc['priority']}, score {inc['score']}. "
+            if len(incidents) > 5:
+                response += f"And {len(incidents) - 5} more incidents."
+            return JSONResponse(content={"response": response})
+
+        # Handle "block IP" command
+        import re
+        block_match = re.search(r"block (?:the )?ip\s+([\d.]+)", cmd_lower)
+        if block_match:
+            ip = block_match.group(1)
+            decision = gate.evaluate("block_ip", {"ip": ip, "reason": "Voice command from user"})
+            if not decision.allowed:
+                return JSONResponse(content={"response": f"Block IP {ip} denied: {decision.reason}"})
+            # Auto-confirm for voice mode (user already spoke the command)
+            try:
+                from tools.response.firewall import block_ip
+                result = block_ip(ip=ip, reason="Voice command from user")
+                audit.log("executed", tool="block_ip", args={"ip": ip}, origin="voice", agent=agent.agent_id)
+                return JSONResponse(content={"response": f"Blocked IP {ip} via Windows Firewall."})
+            except Exception as e:
+                return JSONResponse(content={"response": f"Failed to block IP {ip}: {e}"})
+
+        # Handle "stop process" command
+        stop_match = re.search(r"stop process\s+(\d+)", cmd_lower)
+        if stop_match:
+            pid = int(stop_match.group(1))
+            decision = gate.evaluate("kill_process", {"pid": pid})
+            if not decision.allowed:
+                return JSONResponse(content={"response": f"Stop process {pid} denied: {decision.reason}"})
+            try:
+                from tools.response.kill_process import kill_process
+                result = kill_process(pid=pid)
+                audit.log("executed", tool="kill_process", args={"pid": pid}, origin="voice", agent=agent.agent_id)
+                return JSONResponse(content={"response": f"Stopped process {pid}."})
+            except Exception as e:
+                return JSONResponse(content={"response": f"Failed to stop process {pid}: {e}"})
+
+        # Handle "list actions" / "show actions"
+        if "list action" in cmd_lower or "show action" in cmd_lower:
+            rows = get_actions(limit=10)
+            if not rows:
+                return JSONResponse(content={"response": "No actions recorded yet."})
+            response = f"Found {len(rows)} response actions. "
+            for r in rows[:5]:
+                response += f"#{r['id']}: {r['action']} on {r['target']} ({r['status']}). "
+            if len(rows) > 5:
+                response += f"And {len(rows) - 5} more actions."
+            return JSONResponse(content={"response": response})
+
+        # Handle "status" / "status report"
+        if "status" in cmd_lower or "report" in cmd_lower:
+            incidents = current_incidents(days=7)
+            open_incidents = [i for i in incidents if i.get("status") == "open"]
+            p1_incidents = [i for i in incidents if i.get("priority") == "P1"]
+            response = f"Fluxo status: {len(incidents)} total incidents, {len(open_incidents)} open, {len(p1_incidents)} critical (P1). "
+            if p1_incidents:
+                response += "Critical incidents require immediate attention. "
+            return JSONResponse(content={"response": response})
+
+        # Default: unknown command
+        return JSONResponse(content={"response": f"I didn't understand: '{command}'. Try 'list incidents', 'block IP <address>', 'stop process <pid>', 'list actions', or 'status report'."})
+
     # ------------------------------------------------------------------ action approval
     @app.post("/actions/{tool}/confirm", response_class=HTMLResponse)
     def confirm_action(

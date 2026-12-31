@@ -19,6 +19,8 @@
                 <form action="/logout" method="post" style="display:inline; margin-left:10px;">
                     <button type="submit">Logout</button>
                 </form>
+            {% else %}
+                <a href="/login" style="color:var(--accent); text-decoration:none; font-weight:600;">Login</a>
             {% endif %}
         </div>
     </header>
@@ -38,5 +40,75 @@
     <footer class="foot">
         Fluxo &mdash; Local-first AI-assisted SOC. Nothing runs without your approval.
     </footer>
+
+    <!-- Voice status indicator -->
+    <div class="voice-status">
+        <div class="voice-indicator"></div>
+        <span class="voice-text">Voice: <span id="voice-status">Listening...</span></span>
+    </div>
+
+    <script>
+      // Voice recognition for Fluxo
+      let voiceActive = false;
+      let recognition = null;
+
+      function initVoice() {
+        if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+          document.getElementById('voice-status').textContent = 'Not supported';
+          return;
+        }
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+          voiceActive = true;
+          document.getElementById('voice-status').textContent = 'Listening...';
+          document.getElementById('voice-status').style.color = '#22d3ee';
+          document.querySelector('.voice-indicator').style.background = '#22d3ee';
+        };
+
+        recognition.onend = () => {
+          if (voiceActive) recognition.start();
+        };
+
+        recognition.onresult = (event) => {
+          let finalTranscript = '';
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+              finalTranscript += event.results[i][0].transcript;
+            }
+          }
+          if (finalTranscript.trim()) {
+            console.log('Voice command:', finalTranscript);
+            document.getElementById('voice-status').textContent = 'Heard: ' + finalTranscript;
+            // Send voice command to backend
+            fetch('/api/voice-command', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ command: finalTranscript })
+            }).then(r => r.json()).then(data => {
+              document.getElementById('voice-status').textContent = data.response || 'Done';
+            }).catch(() => {
+              document.getElementById('voice-status').textContent = 'Error';
+            });
+          }
+        };
+
+        recognition.onerror = (e) => {
+          console.error('Voice error:', e.error);
+          document.getElementById('voice-status').textContent = 'Error: ' + e.error;
+        };
+
+        recognition.start();
+      }
+
+      // Start voice recognition on page load
+      if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        initVoice();
+      }
+    </script>
 </body>
 </html>
