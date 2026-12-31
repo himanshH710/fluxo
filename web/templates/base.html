@@ -8,6 +8,16 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
+    <!-- Voice-first startup overlay -->
+    <div id="startup-overlay" class="startup-overlay" style="display:none;">
+        <div class="startup-content">
+            <div class="voice-wave" id="voice-wave"></div>
+            <h1 class="startup-title">FLUXO</h1>
+            <div class="voice-text" id="voice-text">Hello Boss</div>
+            <div class="voice-subtitle" id="voice-subtitle">SOC Assistant Ready</div>
+        </div>
+    </div>
+
     <header class="topbar">
         <div class="brand">
             <a href="/">FLUXO</a>
@@ -41,22 +51,17 @@
         Fluxo &mdash; Local-first AI-assisted SOC. Nothing runs without your approval.
     </footer>
 
-    <!-- Voice status indicator -->
-    <div class="voice-status">
-        <div class="voice-indicator"></div>
-        <span class="voice-text">Voice: <span id="voice-status">Listening...</span></span>
-    </div>
-
     <script>
-      // Voice recognition for Fluxo
+      // Voice recognition for Fluxo - always listening
       let voiceActive = false;
       let recognition = null;
 
       function initVoice() {
         if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-          document.getElementById('voice-status').textContent = 'Not supported';
+          console.log('Speech recognition not supported');
           return;
         }
+
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         recognition = new SpeechRecognition();
         recognition.continuous = true;
@@ -65,13 +70,13 @@
 
         recognition.onstart = () => {
           voiceActive = true;
-          document.getElementById('voice-status').textContent = 'Listening...';
-          document.getElementById('voice-status').style.color = '#22d3ee';
-          document.querySelector('.voice-indicator').style.background = '#22d3ee';
+          console.log('Voice recognition started');
         };
 
         recognition.onend = () => {
-          if (voiceActive) recognition.start();
+          if (voiceActive) {
+            recognition.start();
+          }
         };
 
         recognition.onresult = (event) => {
@@ -81,33 +86,41 @@
               finalTranscript += event.results[i][0].transcript;
             }
           }
+
           if (finalTranscript.trim()) {
             console.log('Voice command:', finalTranscript);
-            document.getElementById('voice-status').textContent = 'Heard: ' + finalTranscript;
-            // Send voice command to backend
-            fetch('/api/voice-command', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ command: finalTranscript })
-            }).then(r => r.json()).then(data => {
-              document.getElementById('voice-status').textContent = data.response || 'Done';
-            }).catch(() => {
-              document.getElementById('voice-status').textContent = 'Error';
-            });
+            processVoiceCommand(finalTranscript.trim());
           }
         };
 
         recognition.onerror = (e) => {
           console.error('Voice error:', e.error);
-          document.getElementById('voice-status').textContent = 'Error: ' + e.error;
+          if (e.error !== 'no-speech') {
+            recognition.start();
+          }
         };
 
         recognition.start();
       }
 
+      async function processVoiceCommand(text) {
+        console.log('Voice command:', text);
+        try {
+          const res = await fetch('/api/voice-command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: text })
+          });
+          const data = await res.json();
+          console.log('Voice response:', data.response);
+        } catch (e) {
+          console.error('Voice command error:', e);
+        }
+      }
+
       // Start voice recognition on page load
       if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-        initVoice();
+        setTimeout(initVoice, 1000);
       }
     </script>
 </body>

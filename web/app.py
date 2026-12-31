@@ -322,8 +322,6 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
     @app.post("/api/voice-command", response_class=JSONResponse)
     def voice_command(request: Request, agent=Depends(require_agent)):
         """Process a voice command and execute it through the policy gate."""
-        import json as _json
-
         body = await request.json()
         command = body.get("command", "").strip().lower()
         if not command:
@@ -333,7 +331,11 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
         cmd_lower = command.lower()
 
         # Handle "list incidents" / "show incidents"
-        if "list incident" in cmd_lower or "show incident" in cmd_lower or "what incident" in cmd_lower:
+        if (
+            "list incident" in cmd_lower
+            or "show incident" in cmd_lower
+            or "what incident" in cmd_lower
+        ):
             incidents = current_incidents(days=7)
             if not incidents:
                 return JSONResponse(content={"response": "No incidents found."})
@@ -346,17 +348,27 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
 
         # Handle "block IP" command
         import re
+
         block_match = re.search(r"block (?:the )?ip\s+([\d.]+)", cmd_lower)
         if block_match:
             ip = block_match.group(1)
             decision = gate.evaluate("block_ip", {"ip": ip, "reason": "Voice command from user"})
             if not decision.allowed:
-                return JSONResponse(content={"response": f"Block IP {ip} denied: {decision.reason}"})
+                return JSONResponse(
+                    content={"response": f"Block IP {ip} denied: {decision.reason}"}
+                )
             # Auto-confirm for voice mode (user already spoke the command)
             try:
                 from tools.response.firewall import block_ip
+
                 result = block_ip(ip=ip, reason="Voice command from user")
-                audit.log("executed", tool="block_ip", args={"ip": ip}, origin="voice", agent=agent.agent_id)
+                audit.log(
+                    "executed",
+                    tool="block_ip",
+                    args={"ip": ip},
+                    origin="voice",
+                    agent=agent.agent_id,
+                )
                 return JSONResponse(content={"response": f"Blocked IP {ip} via Windows Firewall."})
             except Exception as e:
                 return JSONResponse(content={"response": f"Failed to block IP {ip}: {e}"})
@@ -367,11 +379,20 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
             pid = int(stop_match.group(1))
             decision = gate.evaluate("kill_process", {"pid": pid})
             if not decision.allowed:
-                return JSONResponse(content={"response": f"Stop process {pid} denied: {decision.reason}"})
+                return JSONResponse(
+                    content={"response": f"Stop process {pid} denied: {decision.reason}"}
+                )
             try:
                 from tools.response.kill_process import kill_process
+
                 result = kill_process(pid=pid)
-                audit.log("executed", tool="kill_process", args={"pid": pid}, origin="voice", agent=agent.agent_id)
+                audit.log(
+                    "executed",
+                    tool="kill_process",
+                    args={"pid": pid},
+                    origin="voice",
+                    agent=agent.agent_id,
+                )
                 return JSONResponse(content={"response": f"Stopped process {pid}."})
             except Exception as e:
                 return JSONResponse(content={"response": f"Failed to stop process {pid}: {e}"})
@@ -399,7 +420,11 @@ def create_app(config: DashboardConfig | None = None) -> FastAPI:
             return JSONResponse(content={"response": response})
 
         # Default: unknown command
-        return JSONResponse(content={"response": f"I didn't understand: '{command}'. Try 'list incidents', 'block IP <address>', 'stop process <pid>', 'list actions', or 'status report'."})
+        return JSONResponse(
+            content={
+                "response": f"I didn't understand: '{command}'. Try 'list incidents', 'block IP <address>', 'stop process <pid>', 'list actions', or 'status report'."
+            }
+        )
 
     # ------------------------------------------------------------------ action approval
     @app.post("/actions/{tool}/confirm", response_class=HTMLResponse)
